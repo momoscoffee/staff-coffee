@@ -1,0 +1,3082 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<title>원두 사용량 대시보드</title>
+<meta name="description" content="원두·2차가공품 입출고, 재고, 사용처별 사용량을 기록하고 한눈에 보는 대시보드">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- SheetJS(xlsx)는 "엑셀 다운로드/가져오기"용으로 기존부터 쓰고 있습니다. "로트별 정리" 보고서는
+     헤더 색상·회색 처리 같은 서식이 필요해서, 서식까지 쓸 수 있는 ExcelJS를 별도로 추가합니다. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+:root{
+  --bg:#F7F1E7;
+  --surface:#FFFFFF;
+  --surface-2:#FBF6EE;
+  --ink:#241A13;
+  --ink-2:#6E5C4C;
+  --ink-muted:#9C8C7C;
+  --border:#E7DBC7;
+  --accent:#93502C;
+  --accent-ink:#FFFFFF;
+  --accent-soft:#F1DFC7;
+  --prod-soft:#E3EFFB;
+  --cal-line:#C9AD82;
+  --cal-line-soft:#EFE6D4;
+  --chart-surface:#fcfcfb;
+  --grid:#e1e0d9;
+  --baseline:#c3c2b7;
+  --txt-primary:#0b0b0b;
+  --txt-secondary:#52514e;
+  --txt-muted:#898781;
+  --series-1:#2a78d6;
+  --series-2:#eb6834;
+  --series-3:#1baf7a;
+  --series-4:#eda100;
+  --series-5:#e87ba4;
+  --good:#0ca30c;
+  --warn:#b5680a;
+  --shadow: 0 1px 2px rgba(36,26,19,0.06), 0 8px 24px rgba(36,26,19,0.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#17120D;
+    --surface:#221A13;
+    --surface-2:#2A2118;
+    --ink:#F5ECE0;
+    --ink-2:#CBB9A6;
+    --ink-muted:#8F7C6A;
+    --border:#3B2E22;
+    --accent:#E0996A;
+    --accent-ink:#1A1208;
+    --accent-soft:#3C2C1C;
+    --prod-soft:#16293B;
+    --cal-line:#6B5438;
+    --cal-line-soft:#2E2518;
+    --chart-surface:#1a1a19;
+    --grid:#2c2c2a;
+    --baseline:#383835;
+    --txt-primary:#ffffff;
+    --txt-secondary:#c3c2b7;
+    --txt-muted:#898781;
+    --series-1:#3987e5;
+    --series-2:#d95926;
+    --series-3:#199e70;
+    --series-4:#c98500;
+    --series-5:#d55181;
+    --good:#0ca30c;
+    --warn:#e0a333;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#17120D;
+  --surface:#221A13;
+  --surface-2:#2A2118;
+  --ink:#F5ECE0;
+  --ink-2:#CBB9A6;
+  --ink-muted:#8F7C6A;
+  --border:#3B2E22;
+  --accent:#E0996A;
+  --accent-ink:#1A1208;
+  --accent-soft:#3C2C1C;
+  --prod-soft:#16293B;
+  --cal-line:#6B5438;
+  --cal-line-soft:#2E2518;
+  --chart-surface:#1a1a19;
+  --grid:#2c2c2a;
+  --baseline:#383835;
+  --txt-primary:#ffffff;
+  --txt-secondary:#c3c2b7;
+  --txt-muted:#898781;
+  --series-1:#3987e5;
+  --series-2:#d95926;
+  --series-3:#199e70;
+  --series-4:#c98500;
+  --series-5:#d55181;
+  --good:#0ca30c;
+  --warn:#e0a333;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Noto Sans KR', system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{max-width:1180px;margin:0 auto;padding:0 20px 48px;}
+
+/* ---- header ---- */
+.topbar{
+  position:sticky; top:env(safe-area-inset-top,0px); z-index:20;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  flex-wrap:wrap;
+  padding:18px 0 14px;
+  background:linear-gradient(var(--bg) 82%, transparent);
+}
+.brand{display:flex; align-items:center; gap:12px;}
+.brand-mark{
+  width:44px;height:44px;border-radius:12px;
+  background:var(--accent); color:var(--accent-ink);
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px; flex-shrink:0;
+  box-shadow:var(--shadow);
+}
+.brand h1{margin:0; font-size:19px; font-weight:900; letter-spacing:-0.01em;}
+.brand .period{margin:2px 0 0; font-size:12.5px; color:var(--ink-muted); font-weight:500;}
+.maintabs{display:flex; gap:4px; background:var(--surface-2); padding:4px; border-radius:11px; border:1px solid var(--border);}
+.tab-btn{
+  appearance:none; border:none; background:transparent; cursor:pointer;
+  padding:8px 16px; border-radius:8px; font:inherit; font-weight:700; font-size:13.5px;
+  color:var(--ink-2); transition:background .15s, color .15s;
+}
+.tab-btn.active{background:var(--accent); color:var(--accent-ink);}
+.tab-btn:not(.active):hover{background:var(--accent-soft); color:var(--ink);}
+.topbar-right{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.btn-export{
+  appearance:none; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+  padding:9px 16px; border-radius:10px; border:1px solid var(--border);
+  background:var(--surface); color:var(--ink-2); font:inherit; font-weight:700; font-size:13px;
+  box-shadow:var(--shadow); white-space:nowrap; transition:background .15s, color .15s, border-color .15s;
+}
+.btn-export svg{width:14px; height:14px; flex-shrink:0;}
+.btn-export:hover{background:var(--accent-soft); color:var(--accent); border-color:var(--accent);}
+.btn-export:disabled{opacity:.55; cursor:progress;}
+.btn-export-sm{padding:8px 13px; font-size:12.5px;}
+
+.tabpanel{display:none;}
+.tabpanel.active{display:block;}
+
+/* ---- toolbar / segmented control ---- */
+.toolbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:4px 0 18px;}
+.segmented{display:inline-flex; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:3px; gap:2px; box-shadow:var(--shadow);}
+.seg-btn{
+  appearance:none; border:none; background:transparent; cursor:pointer;
+  padding:7px 14px; border-radius:7px; font:inherit; font-weight:700; font-size:13px;
+  color:var(--ink-2);
+}
+.seg-btn.active{background:var(--accent); color:var(--accent-ink);}
+
+#searchBox{
+  font:inherit; font-size:13.5px; padding:9px 14px; border-radius:9px;
+  border:1px solid var(--border); background:var(--surface); color:var(--ink);
+  min-width:200px; flex:0 1 260px;
+}
+#searchBox::placeholder{color:var(--ink-muted);}
+#searchBox:focus{outline:2px solid var(--accent); outline-offset:1px;}
+
+/* ---- stat tiles ---- */
+.stat-row{display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:12px; margin-bottom:20px;}
+.stat-tile{
+  background:var(--surface); border:1px solid var(--border); border-radius:14px;
+  padding:16px 18px; box-shadow:var(--shadow);
+}
+.stat-tile .label{font-size:12.5px; font-weight:700; color:var(--ink-muted); text-transform:uppercase; letter-spacing:.04em;}
+.stat-tile .value{
+  font-family:'Fraunces', 'Noto Sans KR', serif; font-optical-sizing:auto;
+  font-size:32px; font-weight:700; margin-top:6px; letter-spacing:-0.01em;
+  font-variant-numeric:tabular-nums;
+}
+.stat-tile .value .unit{font-size:15px; font-weight:600; color:var(--ink-2); margin-left:4px;}
+.stat-tile.accent{background:var(--accent); color:var(--accent-ink);}
+.stat-tile.accent .label{color:color-mix(in srgb, var(--accent-ink) 75%, transparent);}
+.stat-tile.accent .value .unit{color:color-mix(in srgb, var(--accent-ink) 80%, transparent);}
+
+/* ---- chart cards ---- */
+.chart-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(420px,1fr)); gap:14px;}
+.card{
+  background:var(--surface); border:1px solid var(--border); border-radius:14px;
+  padding:16px 18px 14px; box-shadow:var(--shadow);
+}
+.card-head{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:6px;}
+.card-head h2{margin:0; font-size:14.5px; font-weight:700;}
+.chart-wrap{width:100%;}
+.chart-wrap svg{width:100%; height:auto; display:block; overflow:visible;}
+
+.legend{display:flex; flex-wrap:wrap; gap:10px 14px;}
+.legend-item{display:flex; align-items:center; gap:5px; font-size:11.5px; color:var(--txt-secondary); font-weight:600;}
+.legend-swatch{width:9px; height:9px; border-radius:2.5px; flex-shrink:0;}
+.legend-line{width:14px; height:0; border-top:2px dashed var(--txt-secondary);}
+
+.axis-label, .tick-label{font-size:9.5px; fill:var(--txt-muted); font-family:'Noto Sans KR',sans-serif;}
+.val-label{font-size:9.5px; fill:var(--txt-secondary); font-weight:700; font-family:'Noto Sans KR',sans-serif;}
+
+/* ---- tooltip ---- */
+#tooltip{
+  position:fixed; pointer-events:none; z-index:999;
+  background:var(--ink); color:var(--bg);
+  padding:8px 11px; border-radius:9px; font-size:12px; line-height:1.5;
+  box-shadow:0 6px 20px rgba(0,0,0,.25); opacity:0; transform:translate(-9999px,-9999px);
+  transition:opacity .08s ease; max-width:220px;
+}
+#tooltip .tt-row{display:flex; align-items:center; gap:6px; white-space:nowrap;}
+#tooltip .tt-dot{width:7px;height:7px;border-radius:2px;flex-shrink:0;}
+#tooltip .tt-title{font-weight:800; margin-bottom:4px;}
+
+/* ---- detail tables ---- */
+.subtabs{display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap;}
+.subtab-btn{
+  appearance:none; border:1px solid var(--border); background:var(--surface); cursor:pointer;
+  padding:8px 14px; border-radius:9px; font:inherit; font-weight:700; font-size:13px; color:var(--ink-2);
+}
+.subtab-btn.active{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
+
+.detail-panel{display:none;}
+.detail-panel.active{display:block;}
+
+.table-wrap{
+  border:1px solid var(--border); border-radius:14px; overflow:auto;
+  background:var(--surface); box-shadow:var(--shadow);
+}
+table{width:100%; border-collapse:collapse; font-size:13px; min-width:640px;}
+thead th{
+  position:sticky; top:0; background:var(--surface-2); text-align:left;
+  padding:10px 12px; font-weight:700; font-size:11.5px; color:var(--ink-2);
+  text-transform:uppercase; letter-spacing:.03em; border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+thead th.brew-sort-th{cursor:pointer; user-select:none;}
+thead th.brew-sort-th:hover{color:var(--accent);}
+tbody td{padding:8px 12px; border-bottom:1px solid var(--border); color:var(--ink); white-space:nowrap; font-variant-numeric:tabular-nums;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover td{background:var(--surface-2);}
+tbody tr.new-row td{animation:flashNew 1.6s ease-out;}
+@keyframes flashNew{ 0%{background:var(--accent-soft);} 100%{background:transparent;} }
+.pill{display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700;}
+.pill.in{background:color-mix(in srgb, var(--good) 16%, transparent); color:var(--good);}
+.pill.out{background:var(--accent-soft); color:var(--accent);}
+.dim{color:var(--ink-muted);}
+.num{text-align:right; font-weight:600;}
+.memo-cell{max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--ink-muted);}
+.empty-row td{text-align:center; color:var(--ink-muted); padding:26px; font-style:normal;}
+
+.summary-grid{display:grid; grid-template-columns:2fr 1fr; gap:14px;}
+.summary-card table{min-width:0;}
+.summary-card h3{margin:0 0 10px; font-size:13.5px; font-weight:700;}
+@media (max-width:900px){
+  .summary-grid{grid-template-columns:1fr;}
+}
+.bar-cell{display:flex; align-items:center; gap:8px; min-width:140px;}
+.bar-track{flex:1; height:7px; border-radius:4px; background:var(--surface-2); overflow:hidden; min-width:60px;}
+.bar-fill{height:100%; border-radius:4px;}
+
+.foot{margin-top:28px; padding-top:16px; border-top:1px solid var(--border);}
+.foot p{margin:0; font-size:11.5px; color:var(--ink-muted); line-height:1.6;}
+
+/* ---- add-record form ---- */
+.form-card{margin-bottom:14px;}
+.form-card .card-head{margin-bottom:12px;}
+.sync-badge{
+  display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700;
+  padding:4px 10px; border-radius:999px; background:var(--surface-2); color:var(--ink-2);
+  border:1px solid var(--border);
+}
+.sync-badge .dot{width:6px;height:6px;border-radius:50%; background:var(--txt-muted); flex-shrink:0;}
+.sync-badge.live .dot{background:var(--good);}
+.sync-badge.local .dot{background:var(--warn);}
+.type-toggle{display:inline-flex; border:1px solid var(--border); border-radius:10px; overflow:hidden;}
+.type-btn{
+  appearance:none; border:none; cursor:pointer; padding:9px 20px; font:inherit; font-weight:800; font-size:13.5px;
+  background:var(--surface); color:var(--ink-2);
+}
+.type-btn.active[data-type="입고"]{background:color-mix(in srgb, var(--good) 18%, var(--surface)); color:var(--good);}
+.type-btn.active[data-type="사용"]{background:var(--accent-soft); color:var(--accent);}
+.cc-recipe-type-toggle{display:inline-flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; margin:2px 0 10px;}
+.cc-recipe-type-btn{
+  appearance:none; border:none; cursor:pointer; padding:5px 14px; font:inherit; font-weight:700; font-size:12px;
+  background:var(--surface); color:var(--ink-2);
+}
+.cc-recipe-type-btn.active[data-rtype="아이스"]{background:color-mix(in srgb, #2980b9 18%, var(--surface)); color:#2980b9;}
+.cc-recipe-type-btn.active[data-rtype="핫"]{background:color-mix(in srgb, #c0392b 16%, var(--surface)); color:#c0392b;}
+.form-grid{display:grid; grid-template-columns:repeat(4, 1fr); gap:14px 16px; margin-top:12px;}
+.form-grid .field.span-2{grid-column:span 2;}
+.form-grid .field.span-4{grid-column:span 4;}
+@media (max-width: 880px){
+  .form-grid{grid-template-columns:repeat(2, 1fr);}
+  .form-grid .field.span-2{grid-column:span 2;}
+  .form-grid .field.span-4{grid-column:span 2;}
+}
+@media (max-width: 480px){
+  .form-grid{grid-template-columns:1fr;}
+  .form-grid .field.span-2{grid-column:span 1;}
+  .form-grid .field.span-4{grid-column:span 1;}
+}
+.field{display:flex; flex-direction:column; gap:5px; min-width:0;}
+.field label{font-size:11.5px; font-weight:700; color:var(--ink-muted); text-transform:uppercase; letter-spacing:.03em;}
+.field input, .field select{
+  font:inherit; font-size:13.5px; padding:9px 11px; border-radius:9px;
+  border:1px solid var(--border); background:var(--surface); color:var(--ink); width:100%;
+}
+.field input:disabled, .field select:disabled{opacity:.5; cursor:not-allowed;}
+.field input:focus, .field select:focus{outline:2px solid var(--accent); outline-offset:1px;}
+.field .hint{font-size:11px; color:var(--ink-muted); min-height:14px;}
+.field .hint.warn{color:var(--warn); font-weight:700;}
+.field .hint.ok{color:var(--good); font-weight:700;}
+.form-actions{display:flex; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap;}
+.btn-primary{
+  appearance:none; border:none; cursor:pointer; padding:10px 22px; border-radius:9px;
+  background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:800; font-size:13.5px;
+  box-shadow:var(--shadow);
+}
+.btn-primary:disabled{opacity:.55; cursor:progress;}
+.btn-primary:not(:disabled):hover{filter:brightness(1.06);}
+.btn-ghost{
+  appearance:none; cursor:pointer; padding:9px 16px; border-radius:9px;
+  background:transparent; border:1px solid var(--border); color:var(--ink-2); font:inherit; font-weight:700; font-size:13px;
+}
+.btn-ghost:hover{background:var(--surface-2);}
+.form-card.editing{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow);}
+.form-msg{font-size:12.5px; font-weight:700; min-height:16px;}
+.form-msg.ok{color:var(--good);}
+.form-msg.err{color:#c0392b;}
+
+/* ---- row actions ---- */
+.row-actions{display:flex; gap:6px; white-space:nowrap;}
+.row-btn{
+  appearance:none; cursor:pointer; border:1px solid var(--border); background:var(--surface);
+  border-radius:7px; padding:4px 10px; font:inherit; font-size:11.5px; font-weight:700; color:var(--ink-2);
+}
+.row-btn:hover{background:var(--surface-2);}
+.row-btn.danger{color:#c0392b; border-color:color-mix(in srgb, #c0392b 35%, var(--border));}
+.row-btn.danger:hover{background:color-mix(in srgb, #c0392b 10%, transparent);}
+tbody tr.editing-row td{background:var(--accent-soft);}
+
+/* ---- stock tab toolbar ---- */
+.stock-toolbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px;}
+.checkbox-label{display:flex; align-items:center; gap:7px; font-size:13px; font-weight:700; color:var(--ink-2); cursor:pointer; user-select:none;}
+.checkbox-label input{width:15px; height:15px; accent-color:var(--accent); cursor:pointer;}
+.stock-hint{font-size:11.5px; color:var(--ink-muted);}
+th.sortable{cursor:pointer; user-select:none;}
+th.sortable:hover{color:var(--ink);}
+th.sortable .sort-arrow{margin-left:4px; opacity:.7;}
+
+/* ---- 오늘의 커피 캘린더 ---- */
+.coffee-toolbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;}
+.coffee-nav{display:flex; gap:8px; flex-wrap:wrap;}
+.coffee-range{font-size:13px; font-weight:700; color:var(--ink-2);}
+.coffee-cal-wrap{overflow:auto; padding:10px;}
+.coffee-hint{margin-top:10px; font-size:11.5px; color:var(--ink-muted);}
+table.coffee-cal-table{width:100%; border-collapse:separate; border-spacing:0 6px; min-width:860px; font-size:12.5px;}
+.coffee-cal-table thead th{position:static; background:transparent; border-bottom:none; padding:4px 8px; text-align:center; font-size:12px; color:var(--ink-2); text-transform:none;}
+.coffee-cal-table th.cc-label-col, .coffee-cal-table td.cc-label-col{width:92px; min-width:92px; white-space:normal; text-align:center;}
+.coffee-cal-table th.cc-sat{color:var(--series-1);}
+.coffee-cal-table th.cc-sun, .coffee-cal-table th.cc-holiday{color:#c0392b;}
+tr.cc-date-row td{background:var(--surface-2); border:1px solid var(--cal-line); border-right:none; border-bottom:none; font-weight:800; text-align:center; padding:6px 4px;}
+tr.cc-date-row td:last-child{border-right:1px solid var(--cal-line);}
+tr.cc-date-row td.cc-label-col{background:transparent; border:none;}
+tr.cc-date-row td.cc-sat{color:var(--series-1);}
+tr.cc-date-row td.cc-sun, tr.cc-date-row td.cc-holiday{color:#c0392b;}
+/* 요일 칸을 구분짓는 세로줄은 선명하게, 식당→휴게실 사이 가로줄만 옅게 둬서
+   같은 날짜 안에 묶여 보이도록 합니다(배경색 대신 테두리 강약으로 구분). */
+tr.cc-row td{border:1px solid var(--cal-line); border-right:none; border-top:none; vertical-align:top; padding:0;}
+tr.cc-row td:last-child{border-right:1px solid var(--cal-line);}
+tr.cc-row-canteen td{border-bottom:1px solid var(--cal-line-soft);}
+tr.cc-row-production td{border-bottom:1px solid var(--cal-line);}
+tr.cc-row td.cc-label-col{border:none; background:transparent; font-weight:700; color:var(--ink-2); font-size:11.5px; padding:8px 8px 8px 2px; vertical-align:middle;}
+.cc-cell{min-height:52px; padding:6px 7px; cursor:pointer; background:var(--surface); white-space:normal; text-align:center;}
+.cc-cell:hover{background:var(--surface-2);}
+/* 직원식당은 내용이 더 많아서(품목·중량·수량·제조일자) 휴게실보다 칸 간격을 1.5배로 넉넉하게 둡니다.
+   (tr.cc-row td{padding:0}이 .cc-cell의 기본 패딩보다 우선순위가 높아서, 두 줄 모두 여기서
+   명시적으로 다시 지정해야 실제로 적용됩니다.) */
+tr.cc-row-production td.cc-cell{min-height:52px; padding:6px 7px;}
+tr.cc-row-canteen td.cc-cell{min-height:78px; padding:9px 7px;}
+.cc-entry{font-weight:700; color:var(--ink); line-height:1.4;}
+.cc-batch{font-size:10.5px; color:var(--ink-muted); line-height:1.4; margin-bottom:3px;}
+.cc-empty{color:var(--ink-muted); font-size:11.5px;}
+.cc-noservice{color:var(--ink-muted); font-style:italic; font-size:11.5px;}
+
+/* ---- 모달 ---- */
+.modal-overlay{display:none; position:fixed; inset:0; background:rgba(20,14,8,.45); z-index:100; align-items:center; justify-content:center; padding:16px;}
+.modal-overlay.open{display:flex;}
+.modal-card{background:var(--surface); border-radius:16px; border:1px solid var(--border); box-shadow:var(--shadow); padding:20px 22px; width:100%; max-width:480px; max-height:88vh; overflow:auto;}
+#recipePickerOverlay .modal-card{max-width:680px;}
+.modal-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;}
+.modal-head h3{margin:0; font-size:15.5px; font-weight:800;}
+.modal-close{appearance:none; border:none; background:transparent; cursor:pointer; font-size:20px; line-height:1; color:var(--ink-muted); padding:2px 6px;}
+.modal-close:hover{color:var(--ink);}
+#coffeeNoServiceWrap{margin-bottom:12px;}
+.cc-row-wrap{margin-bottom:12px; padding-bottom:12px; border-bottom:1px dashed var(--border);}
+.cc-row-wrap:last-of-type{border-bottom:none; margin-bottom:2px; padding-bottom:0;}
+.cc-row-fields{display:flex; flex-wrap:wrap; gap:8px; align-items:end;}
+.cc-row-fields .field{min-width:90px;}
+.cc-row-fields .cc-del-btn{flex:0 0 auto; align-self:center;}
+.cc-recipe-block{margin-top:10px; padding-top:9px; border-top:1px dotted var(--border);}
+.cc-recipe-label{display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:10.5px; font-weight:800; color:var(--ink-muted); text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px;}
+.cc-recipe-hint{font-weight:600; text-transform:none; letter-spacing:0; color:var(--ink-muted);}
+.cc-pick-recipe-btn{appearance:none; cursor:pointer; padding:5px 11px; border-radius:7px; background:transparent; border:1px solid var(--border); color:var(--accent); font:inherit; font-size:10.5px; font-weight:800; text-transform:none; letter-spacing:0;}
+.cc-pick-recipe-btn:hover{background:var(--accent-soft);}
+.cc-recipe-flag{font-size:11px; font-weight:800; color:var(--accent); margin-left:2px;}
+#brewSearchBox, #recipePickerSearch{
+  font:inherit; font-size:13.5px; padding:9px 14px; border-radius:9px;
+  border:1px solid var(--border); background:var(--surface); color:var(--ink);
+}
+#brewSearchBox{min-width:220px; flex:0 1 280px;}
+#recipePickerSearch{width:100%;}
+#brewSearchBox::placeholder, #recipePickerSearch::placeholder{color:var(--ink-muted);}
+#brewSearchBox:focus, #recipePickerSearch:focus{outline:2px solid var(--accent); outline-offset:1px;}
+tr.recipe-pick-row{cursor:pointer;}
+tr.recipe-pick-row:hover td{background:var(--surface-2);}
+
+@media (max-width:640px){
+  .brand h1{font-size:16.5px;}
+  .stat-tile .value{font-size:26px;}
+  table{min-width:560px;}
+}
+</style>
+
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">☕</span>
+      <div>
+        <h1>원두 · 2차가공품 재고 관리</h1>
+        <p class="period">직접 입력한 입출고 기록 기준 · 실시간 집계</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <nav class="maintabs" role="tablist">
+        <button class="tab-btn active" data-tab="dashboard" type="button">대시보드</button>
+        <button class="tab-btn" data-tab="detail" type="button">상세 데이터</button>
+        <button class="tab-btn" data-tab="coffee" type="button">오늘의 커피</button>
+        <button class="tab-btn" data-tab="brew" type="button">브루잉 레시피</button>
+      </nav>
+      <button type="button" class="btn-export" id="btnExportExcel" title="원두·2차가공품의 입출고 기록·잔여재고(전체/재고있음만)·사용량 요약을 엑셀 파일로 내려받습니다">
+        <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 1.5v8.25M8 9.75 5 6.75M8 9.75l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 11v1.75c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        엑셀 다운로드
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-dashboard" class="tabpanel active">
+      <div class="toolbar">
+        <div class="segmented" data-group="material">
+          <button class="seg-btn active" data-material="bean" type="button">원두 (g)</button>
+          <button class="seg-btn" data-material="capsule" type="button">2차가공품 (ea)</button>
+        </div>
+      </div>
+
+      <div class="stat-row" id="statRow"></div>
+
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <div class="card-head">
+            <h2>월별 사용처별 사용량 · 총 입고량</h2>
+            <div class="legend" id="legendUsage"></div>
+          </div>
+          <div class="chart-wrap"><svg id="chartCombo" viewBox="0 0 640 300"></svg></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><h2>월말 재고 추이</h2></div>
+          <div class="chart-wrap"><svg id="chartStock" viewBox="0 0 640 300"></svg></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><h2>사용처별 누적 사용량 비중</h2></div>
+          <div class="chart-wrap"><svg id="chartLoc" viewBox="0 0 640 240"></svg></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><h2>품목별 사용량 순위</h2></div>
+          <div class="chart-wrap"><svg id="chartItems" viewBox="0 0 640 240"></svg></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-detail" class="tabpanel">
+      <nav class="subtabs">
+        <button class="subtab-btn active" data-subtab="records" type="button">입출고 기록</button>
+        <button class="subtab-btn" data-subtab="stock" type="button">품목·제조일자별 잔여재고</button>
+        <button class="subtab-btn" data-subtab="summary" type="button">사용량 요약</button>
+      </nav>
+      <div class="toolbar">
+        <div class="segmented" data-group="material2">
+          <button class="seg-btn active" data-material="bean" type="button">원두</button>
+          <button class="seg-btn" data-material="capsule" type="button">2차가공품</button>
+        </div>
+        <input type="search" id="searchBox" placeholder="품목명으로 검색...">
+        <button type="button" class="btn-export btn-export-sm" id="btnExportView" title="지금 화면에 보이는 목록(검색어·정렬·재고 필터가 적용된 상태) 그대로 엑셀로 내려받습니다">
+          <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 1.5v8.25M8 9.75 5 6.75M8 9.75l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 11v1.75c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          현재 목록 다운로드
+        </button>
+        <button type="button" class="btn-export btn-export-sm" id="btnImport" title="엑셀 다운로드로 받은 파일을 올리면, 구글 시트에 없는 기록만 골라 추가합니다">
+          <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 10.5V2.25M8 2.25 5 5.25M8 2.25l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 11v1.75c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          엑셀 가져오기
+        </button>
+        <button type="button" class="btn-export btn-export-sm" id="btnLotReport" title="품목별 입출고 · 규격별 잔여 · 로트별 잔여, 3개 시트로 정리된 주간 보고용 엑셀을 내려받습니다 (원두 전체 기준)">
+          <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3 2.5h7l3 3v8a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.2 8h5.6M5.2 10.3h5.6M5.2 5.7h2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          로트별 정리
+        </button>
+        <input type="file" id="importFile" accept=".xlsx,.xls" hidden>
+      </div>
+      <div id="detailPanels">
+        <div class="detail-panel active" data-panel="records">
+          <div class="card form-card">
+            <div class="card-head">
+              <h2 id="formTitle">새 기록 추가 — 원두</h2>
+              <span class="sync-badge" id="syncBadge"><span class="dot"></span><span id="syncBadgeText">연결 확인 중…</span></span>
+            </div>
+            <form id="recordForm" autocomplete="off">
+              <div class="type-toggle">
+                <button type="button" class="type-btn active" data-type="입고">입고</button>
+                <button type="button" class="type-btn" data-type="사용">사용</button>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="fDate">날짜</label>
+                  <input type="date" id="fDate" required>
+                </div>
+                <div class="field">
+                  <label for="fItem">품목</label>
+                  <input type="text" id="fItem" list="itemList" placeholder="품목명 입력" required>
+                  <datalist id="itemList"></datalist>
+                </div>
+                <div class="field">
+                  <label for="fCode">품목코드</label>
+                  <input type="text" id="fCode" placeholder="선택 입력">
+                </div>
+                <div class="field" id="fSizeField">
+                  <label for="fSize">규격</label>
+                  <select id="fSize">
+                    <option value="">선택</option>
+                    <option value="100g">100g</option>
+                    <option value="200g">200g</option>
+                    <option value="500g">500g</option>
+                    <option value="1kg">1kg</option>
+                    <option value="custom">직접입력(g)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fBatch" id="fBatchLabel">제조일자</label>
+                  <input type="text" id="fBatch" list="batchList" placeholder="예: 26.09.16" required>
+                  <datalist id="batchList"></datalist>
+                  <div class="hint" id="fBatchHint"></div>
+                </div>
+                <div class="field">
+                  <label for="fLoc">사용처</label>
+                  <select id="fLoc" disabled>
+                    <option value="">선택</option>
+                  </select>
+                </div>
+                <div class="field span-2">
+                  <label for="fQty">수량 (<span id="fQtyUnit">g</span>)</label>
+                  <input type="number" id="fQty" min="0" step="1" placeholder="0" required>
+                  <div class="hint" id="fQtyHint"></div>
+                </div>
+                <div class="field span-4">
+                  <label for="fMemo">메모 (선택)</label>
+                  <input type="text" id="fMemo" placeholder="예: 직원 요청으로 연습용 지급">
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary" id="fSubmit">저장</button>
+                <button type="button" class="btn-ghost" id="fCancelEdit" hidden>수정 취소</button>
+                <span class="form-msg" id="formMsg"></span>
+              </div>
+            </form>
+          </div>
+          <div class="table-wrap" id="tblRecords"></div>
+        </div>
+        <div class="detail-panel" data-panel="stock">
+          <div class="stock-toolbar">
+            <label class="checkbox-label"><input type="checkbox" id="stockHideZero" checked> 재고 있는 항목만 보기</label>
+            <span class="stock-hint">품목·규격·제조일자 헤더를 클릭하면 정렬 순서가 바뀝니다.</span>
+          </div>
+          <div class="table-wrap" id="tblStock"></div>
+        </div>
+        <div class="detail-panel" data-panel="summary"><div id="summaryWrap"></div></div>
+      </div>
+    </section>
+
+    <section id="tab-coffee" class="tabpanel">
+      <div class="coffee-toolbar">
+        <div class="coffee-nav">
+          <button type="button" class="btn-ghost" id="ccPrev">◀ 이전 4주</button>
+          <button type="button" class="btn-ghost" id="ccToday">이번 주로</button>
+          <button type="button" class="btn-ghost" id="ccNext">다음 4주 ▶</button>
+        </div>
+        <span class="coffee-range" id="ccRangeLabel"></span>
+      </div>
+      <div class="table-wrap coffee-cal-wrap">
+        <table class="coffee-cal-table" id="coffeeCalTable"></table>
+      </div>
+      <p class="coffee-hint">칸을 클릭하면 그 날의 원두를 입력·수정할 수 있어요. 직원식당은 품목·중량·수량·제조일자를, 생산부 휴게실은 품목명만 입력합니다.</p>
+    </section>
+
+    <section id="tab-brew" class="tabpanel">
+      <div class="toolbar">
+        <input type="search" id="brewSearchBox" placeholder="원두명으로 검색...">
+      </div>
+      <div class="table-wrap" id="tblBrewWrap"></div>
+      <p class="coffee-hint">원두별로 저장해둔 배치브루 레시피 목록이에요. "오늘의 커피" 캘린더의 직원식당 칸에서 레시피를 입력하면 여기에도 바로 나타나고, 반대로 입력 칸에서 "레시피 목록에서 선택"을 누르면 여기와 같은 목록에서 골라서 불러올 수 있어요.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>모든 통계와 차트는 「입출고 기록」에 입력된 원본 거래 내역에서 실시간으로 계산됩니다. 로그인한 조직 구성원이 이 페이지에서 새 기록을 저장하면 대시보드·잔여재고·사용량 요약이 함께 갱신됩니다.</p>
+  </footer>
+</div>
+
+<div id="tooltip"></div>
+
+<div class="modal-overlay" id="coffeeModalOverlay">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="coffeeModalTitle">원두 입력</h3>
+      <button type="button" class="modal-close" id="coffeeModalClose" aria-label="닫기">×</button>
+    </div>
+    <label class="checkbox-label" id="coffeeNoServiceWrap"><input type="checkbox" id="coffeeNoServiceCk"> 이 날은 제공 안 함</label>
+    <div id="coffeeModalRows"></div>
+    <button type="button" class="btn-ghost" id="coffeeAddRowBtn">+ 원두 추가</button>
+    <div class="form-actions">
+      <button type="button" class="btn-primary" id="coffeeModalSave">저장</button>
+      <button type="button" class="btn-ghost" id="coffeeModalCancel">취소</button>
+      <span class="form-msg" id="coffeeModalMsg"></span>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="recipePickerOverlay" style="z-index:110;">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>레시피 목록에서 선택</h3>
+      <button type="button" class="modal-close" id="recipePickerClose" aria-label="닫기">×</button>
+    </div>
+    <input type="search" id="recipePickerSearch" placeholder="원두명으로 검색...">
+    <div class="table-wrap" id="recipePickerListWrap" style="margin-top:10px; max-height:320px;"></div>
+  </div>
+</div>
+
+<script>
+const SEED_RECORDS = [{"id": "seed-b-0", "material": "bean", "date": "2026-07-20", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "-", "qty": 32000}, {"id": "seed-b-1", "material": "bean", "date": "2026-08-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 3000}, {"id": "seed-b-2", "material": "bean", "date": "2026-08-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 2000}, {"id": "seed-b-3", "material": "bean", "date": "2026-08-14", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.29", "loc": "-", "qty": 2000}, {"id": "seed-b-4", "material": "bean", "date": "2026-08-14", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.30", "loc": "-", "qty": 500}, {"id": "seed-b-5", "material": "bean", "date": "2026-08-19", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.05", "loc": "-", "qty": 500}, {"id": "seed-b-6", "material": "bean", "date": "2026-08-19", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.07.30", "loc": "-", "qty": 500}, {"id": "seed-b-7", "material": "bean", "date": "2026-08-19", "type": "입고", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.02", "loc": "-", "qty": 500}, {"id": "seed-b-8", "material": "bean", "date": "2026-08-19", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-9", "material": "bean", "date": "2026-08-19", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-10", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.28", "loc": "-", "qty": 500}, {"id": "seed-b-11", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "부산", "code": "CFE0012", "batch": "26.08.12", "loc": "-", "qty": 1000}, {"id": "seed-b-12", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.13", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-13", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "에티오피아 시코 디카페인", "code": "CFE1269", "batch": "26.07.30", "loc": "-", "qty": 500}, {"id": "seed-b-14", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "에콰 루그마파타 lot2", "code": "CFE1369", "batch": "26.08.14", "loc": "-", "qty": 500}, {"id": "seed-b-15", "material": "bean", "date": "2026-08-25", "type": "사용", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.13", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-16", "material": "bean", "date": "2026-08-25", "type": "사용", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.07.30", "loc": "직원식당", "qty": 500}, {"id": "seed-b-17", "material": "bean", "date": "2026-08-26", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 3100}, {"id": "seed-b-18", "material": "bean", "date": "2026-08-27", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.14", "loc": "-", "qty": 2000}, {"id": "seed-b-19", "material": "bean", "date": "2026-08-27", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 900}, {"id": "seed-b-20", "material": "bean", "date": "2026-08-27", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "본점", "qty": 2000}, {"id": "seed-b-21", "material": "bean", "date": "2026-08-28", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-22", "material": "bean", "date": "2026-08-28", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-23", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.12", "loc": "-", "qty": 4000}, {"id": "seed-b-24", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.19", "loc": "-", "qty": 1000}, {"id": "seed-b-25", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.11", "loc": "-", "qty": 500}, {"id": "seed-b-26", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.18", "loc": "-", "qty": 200}, {"id": "seed-b-27", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에티오피아 단체 워시드", "code": "CFE1273", "batch": "26.08.13", "loc": "-", "qty": 500}, {"id": "seed-b-28", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.11", "loc": "-", "qty": 500}, {"id": "seed-b-29", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.10", "loc": "-", "qty": 200}, {"id": "seed-b-30", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.11", "loc": "-", "qty": 1000}, {"id": "seed-b-31", "material": "bean", "date": "2026-08-28", "type": "사용", "item": "에티오피아 단체 워시드", "code": "CFE1273", "batch": "26.08.13", "loc": "직원식당", "qty": 500}, {"id": "seed-b-32", "material": "bean", "date": "2026-08-29", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-33", "material": "bean", "date": "2026-09-01", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 2000}, {"id": "seed-b-34", "material": "bean", "date": "2026-09-02", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-35", "material": "bean", "date": "2026-09-04", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-36", "material": "bean", "date": "2026-09-04", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.27", "loc": "-", "qty": 500}, {"id": "seed-b-37", "material": "bean", "date": "2026-09-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-38", "material": "bean", "date": "2026-09-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-39", "material": "bean", "date": "2026-09-07", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.19", "loc": "-", "qty": 1000}, {"id": "seed-b-40", "material": "bean", "date": "2026-09-08", "type": "사용", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.02", "loc": "직원식당", "qty": 500}, {"id": "seed-b-41", "material": "bean", "date": "2026-09-08", "type": "사용", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.11", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-42", "material": "bean", "date": "2026-09-08", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-43", "material": "bean", "date": "2026-09-09", "type": "입고", "item": "에티오피아 사포 모스토 무산소 내추럴", "code": "CFE1377", "batch": "26.09.03", "loc": "-", "qty": 500}, {"id": "seed-b-44", "material": "bean", "date": "2026-09-10", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.24", "loc": "-", "qty": 2000}, {"id": "seed-b-45", "material": "bean", "date": "2026-09-10", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.26", "loc": "-", "qty": 3000}, {"id": "seed-b-46", "material": "bean", "date": "2026-09-10", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-47", "material": "bean", "date": "2026-09-10", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 2000}, {"id": "seed-b-48", "material": "bean", "date": "2026-09-14", "type": "입고", "item": "므쵸베리", "code": "CFE0016", "batch": "26.09.06", "loc": "-", "qty": 200}, {"id": "seed-b-49", "material": "bean", "date": "2026-09-14", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.28", "loc": "-", "qty": 8000}, {"id": "seed-b-50", "material": "bean", "date": "2026-09-14", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-51", "material": "bean", "date": "2026-09-14", "type": "입고", "item": "에티오피아 시코 디카페인", "code": "CFE1269", "batch": "26.08.27", "loc": "-", "qty": 3500}, {"id": "seed-b-52", "material": "bean", "date": "2026-09-14", "type": "사용", "item": "에콰 루그마파타 lot2", "code": "CFE1369", "batch": "26.08.14", "loc": "영도(직원)", "qty": 500}, {"id": "seed-c-0", "material": "capsule", "date": "2026-08-24", "type": "입고", "item": "캡슐 므쵸베리 (10개입)", "code": "CSU0003", "batch": "27.07.01", "loc": "-", "qty": 1}, {"id": "seed-c-1", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 시그니처 블렌드 (28개입)", "code": "DRB0070", "batch": "27.07.06B", "loc": "-", "qty": 1}, {"id": "seed-c-2", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 15개입 [버라이어티]", "code": "DRB0071", "batch": "27.07.27C", "loc": "-", "qty": 1}, {"id": "seed-c-3", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.20A", "loc": "-", "qty": 5}, {"id": "seed-c-4", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.13B", "loc": "-", "qty": 1}, {"id": "seed-c-5", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 시그니처 블렌드 (28개입)", "code": "DRB0070", "batch": "27.07.06B", "loc": "본점", "qty": 1}, {"id": "seed-c-6", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 15개입 [버라이어티]", "code": "DRB0071", "batch": "27.07.27C", "loc": "본점", "qty": 1}, {"id": "seed-c-7", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.20A", "loc": "본점", "qty": 5}, {"id": "seed-c-8", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.13B", "loc": "본점", "qty": 1}, {"id": "seed-c-9", "material": "capsule", "date": "2026-08-28", "type": "입고", "item": "드립백 1개 [윈덤 그랜드 부산 오션 브리즈]", "code": "DRB0154", "batch": "27.07.19", "loc": "-", "qty": 160}, {"id": "seed-c-10", "material": "capsule", "date": "2026-09-02", "type": "입고", "item": "캡슐 디카페인 (10개입)", "code": "CSU0004", "batch": "27.06.28", "loc": "-", "qty": 3}, {"id": "seed-c-11", "material": "capsule", "date": "2026-09-10", "type": "입고", "item": "드립백 7개입 [에스쇼콜라]", "code": "DRB0077", "batch": "27.08.09A", "loc": "-", "qty": 5}, {"id": "seed-c-12", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "드립백 7개입 [에스쇼콜라]", "code": "DRB0077", "batch": "27.08.09A", "loc": "본점", "qty": 5}, {"id": "seed-c-13", "material": "capsule", "date": "2026-09-11", "type": "입고", "item": "캡슐 에스쇼콜라 (10개입)", "code": "CSU0001", "batch": "28.07.30", "loc": "-", "qty": 4}, {"id": "seed-c-14", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "캡슐 디카페인 (10개입)", "code": "CSU0004", "batch": "27.06.28", "loc": "마린", "qty": 3}, {"id": "seed-c-15", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "캡슐 에스쇼콜라 (10개입)", "code": "CSU0001", "batch": "28.07.30", "loc": "마린", "qty": 4}, {"id": "seed-c-16", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "캡슐 므쵸베리 (10개입)", "code": "CSU0003", "batch": "27.07.01", "loc": "휴게공간", "qty": 1}];
+
+const LOCS = ['직원식당','휴게공간','본점','마린','영도(직원)','폐기'];
+const SIZES = ['100g','200g','500g','1kg'];
+const SIZE_GRAMS = {'100g':100,'200g':200,'500g':500,'1kg':1000};
+/* 화면에 규격을 보여줄 때, 내부 값 'custom'을 그대로 노출하지 않고 "직접입력"으로 바꿔줍니다. */
+function sizeLabel(size){
+  if (!size) return '-';
+  return size === 'custom' ? '직접입력' : size;
+}
+const LOC_COLOR = {
+  '직원식당':'var(--series-1)',
+  '휴게공간':'var(--series-2)',
+  '본점':'var(--series-3)',
+  '마린':'var(--series-4)',
+  '영도(직원)':'var(--series-5)',
+  /* 폐기는 "어디서 썼는지"가 아니라 "버려졌다"는 의미라 다른 사용처들과는
+     색을 구분해서(경고색) 한눈에 손실량인지 알아볼 수 있게 합니다. */
+  '폐기':'var(--warn)',
+};
+const fmt = (n) => Math.round(n||0).toLocaleString('ko-KR');
+const unitOf = (m) => m === 'bean' ? 'g' : 'ea';
+const svgNS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs={}, parent=null) => {
+  const n = document.createElementNS(svgNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+const niceMax = (v) => {
+  if (v <= 0) return 10;
+  const mag = Math.pow(10, Math.floor(Math.log10(v)));
+  const norm = v / mag;
+  let step;
+  if (norm <= 1) step = 1;
+  else if (norm <= 2) step = 2;
+  else if (norm <= 5) step = 5;
+  else step = 10;
+  return step * mag;
+};
+
+/* ================= DATA LAYER ================= */
+/* `records` is the single source of truth: every stat, chart and table
+   below is derived from it live, so a newly saved entry updates
+   everything automatically. */
+let records = SEED_RECORDS.slice();
+
+function computeMonths(recs){
+  const set = new Set(recs.map(r => r.date.slice(0,7)));
+  const arr = [...set].sort();
+  return arr.length ? arr : [new Date().toISOString().slice(0,7)];
+}
+function computeStats(recs){
+  const total_in = recs.filter(r=>r.type==='입고').reduce((s,r)=>s+r.qty,0);
+  const total_used = recs.filter(r=>r.type==='사용').reduce((s,r)=>s+r.qty,0);
+  return {total_in, total_used, total_stock: total_in - total_used};
+}
+function computeMonthly(recs, months){
+  const monthly_in = months.map(m => recs.filter(r=>r.type==='입고' && r.date.slice(0,7)===m).reduce((s,r)=>s+r.qty,0));
+  const monthly_usage_by_loc = {};
+  LOCS.forEach(loc => {
+    monthly_usage_by_loc[loc] = months.map(m => recs.filter(r=>r.type==='사용' && r.loc===loc && r.date.slice(0,7)===m).reduce((s,r)=>s+r.qty,0));
+  });
+  const monthly_stock_eom = months.map(m => {
+    const cumIn = recs.filter(r=>r.type==='입고' && r.date.slice(0,7)<=m).reduce((s,r)=>s+r.qty,0);
+    const cumUsed = recs.filter(r=>r.type==='사용' && r.date.slice(0,7)<=m).reduce((s,r)=>s+r.qty,0);
+    return cumIn - cumUsed;
+  });
+  return {monthly_in, monthly_usage_by_loc, monthly_stock_eom};
+}
+function computeItemsUsage(recs){
+  const map = new Map();
+  const ensure = (name, size) => {
+    const key = name + '||' + (size||'');
+    if(!map.has(key)){ const o={name, size:size||'', total:0}; LOCS.forEach(l=>o[l]=0); map.set(key,o); }
+    return map.get(key);
+  };
+  recs.forEach(r => ensure(r.item, r.size));
+  recs.filter(r=>r.type==='사용').forEach(r => {
+    const o = ensure(r.item, r.size);
+    o.total += r.qty;
+    if (LOCS.includes(r.loc)) o[r.loc] += r.qty;
+  });
+  return [...map.values()].sort((a,b) => a.name.localeCompare(b.name,'ko') || (a.size||'').localeCompare(b.size||''));
+}
+function computeLocSummary(recs){
+  const usageRecs = recs.filter(r=>r.type==='사용' && LOCS.includes(r.loc));
+  const totalRaw = usageRecs.reduce((s,r)=>s+r.qty,0);
+  const total = totalRaw || 1;
+  return LOCS.map(loc => {
+    const qty = usageRecs.filter(r=>r.loc===loc).reduce((s,r)=>s+r.qty,0);
+    return {loc, qty, pct: Math.round((qty/total)*1000)/10};
+  });
+}
+/* 제조일자/배치 구분 없이, 품목코드 하나로 합친 전체 입고·사용·잔여재고 */
+function computeStockByCode(recs){
+  const map = new Map();
+  recs.forEach(r => {
+    const codeKey = r.code ? r.code : ('__noc__' + r.item);
+    const key = codeKey + '||' + (r.size||'');
+    if(!map.has(key)) map.set(key, {code:r.code||'', item:r.item, size:r.size||'', in:0, used:0});
+    const g = map.get(key);
+    if (r.type === '입고') g.in += r.qty; else g.used += r.qty;
+    if (!g.code && r.code) g.code = r.code;
+    if (r.item) g.item = r.item;
+  });
+  return [...map.values()]
+    .map(g => ({...g, remain: g.in - g.used}))
+    .sort((a,b) => a.item.localeCompare(b.item, 'ko') || (a.size||'').localeCompare(b.size||''));
+}
+/* computeStockByCode는 품목코드+규격별로 쪼개서 보여주는데, 사용량 요약 화면에는
+   규격 구분 없이 "이 품목 전체"로 합친 총수량/사용수량/잔여수량도 필요해서 따로 둡니다. */
+function computeStockByItem(recs){
+  const map = new Map();
+  recs.forEach(r => {
+    if(!map.has(r.item)) map.set(r.item, {item:r.item, in:0, used:0});
+    const g = map.get(r.item);
+    if (r.type === '입고') g.in += r.qty; else g.used += r.qty;
+  });
+  return [...map.values()]
+    .map(g => ({...g, remain: g.in - g.used}))
+    .sort((a,b) => a.item.localeCompare(b.item, 'ko'));
+}
+function computeStockRows(recs){
+  const map = new Map();
+  recs.forEach(r => {
+    const key = r.item + '||' + (r.size||'') + '||' + r.batch;
+    if(!map.has(key)) map.set(key, {code:r.code||'', item:r.item, size:r.size||'', batch:r.batch, in:0, used:0});
+    const g = map.get(key);
+    if (r.type === '입고') g.in += r.qty; else g.used += r.qty;
+    if (r.code) g.code = r.code;
+  });
+  return [...map.values()].map(g => ({...g, remain: g.in - g.used}));
+}
+function computeRunningStock(recs){
+  const byKey = new Map();
+  const sorted = [...recs].sort((a,b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1)));
+  return sorted.map(r => {
+    const key = r.item + '||' + (r.size||'') + '||' + r.batch;
+    const prev = byKey.get(key) || 0;
+    const next = r.type === '입고' ? prev + r.qty : prev - r.qty;
+    byKey.set(key, next);
+    return {...r, stockAfter: next};
+  });
+}
+function deriveMaterialData(material){
+  const recs = records.filter(r => r.material === material);
+  const months = computeMonths(recs);
+  const stats = computeStats(recs);
+  const monthly = computeMonthly(recs, months);
+  return {
+    recs, months, ...stats, ...monthly,
+    items_usage: computeItemsUsage(recs),
+    loc_summary: computeLocSummary(recs),
+    stock_rows: computeStockRows(recs),
+    stock_by_code: computeStockByCode(recs),
+    stock_by_item: computeStockByItem(recs),
+  };
+}
+
+/* 구글 시트가 날짜를 자동 변환해 "2026-10-12T15:00:00.000Z" 같은 값이 와도
+   한국 시간 기준 "2026-10-13" 형태로 바꿔서 보여줌 */
+function localYMD(d){
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), dd = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${dd}`;
+}
+function normDate(v){
+  if (v == null || v === '') return '';
+  const s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return localYMD(d);
+  return s;
+}
+const tooltip = document.getElementById('tooltip');
+function showTooltip(evt, html){
+  tooltip.innerHTML = html;
+  tooltip.style.opacity = '1';
+  const x = evt.clientX, y = evt.clientY;
+  const rect = tooltip.getBoundingClientRect();
+  let left = x + 14, top = y + 14;
+  if (left + rect.width > window.innerWidth - 8) left = x - rect.width - 14;
+  if (top + rect.height > window.innerHeight - 8) top = y - rect.height - 14;
+  tooltip.style.transform = `translate(${left}px, ${top}px)`;
+}
+function hideTooltip(){ tooltip.style.opacity = '0'; tooltip.style.transform = 'translate(-9999px,-9999px)'; }
+
+/* ---------------- STAT TILES ---------------- */
+function renderStats(material, d){
+  const unit = unitOf(material);
+  const wrap = document.getElementById('statRow');
+  wrap.innerHTML = '';
+  const tiles = [
+    {label:'총 입고량', value:d.total_in, accent:false},
+    {label:'총 사용량', value:d.total_used, accent:false},
+    {label:'현재 재고', value:d.total_stock, accent:true},
+  ];
+  tiles.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'stat-tile' + (t.accent ? ' accent' : '');
+    div.innerHTML = `<div class="label">${t.label}</div><div class="value">${fmt(t.value)}<span class="unit">${unit}</span></div>`;
+    wrap.appendChild(div);
+  });
+}
+
+/* ---------------- LEGEND ---------------- */
+function renderLegend(){
+  const wrap = document.getElementById('legendUsage');
+  wrap.innerHTML = LOCS.map(loc => `<span class="legend-item"><span class="legend-swatch" style="background:${LOC_COLOR[loc]}"></span>${loc}</span>`).join('')
+    + `<span class="legend-item"><span class="legend-line"></span>총 입고량</span>`;
+}
+
+/* ---------------- COMBO CHART: stacked usage bars + inflow line ---------------- */
+function renderCombo(material, d){
+  const svg = document.getElementById('chartCombo');
+  svg.innerHTML = '';
+  const unit = unitOf(material);
+  const months = d.months.map(m => m.slice(2).replace('-','.') + '월');
+  const W = 640, H = 300;
+  const margin = {top:14, right:14, bottom:28, left:52};
+  const plotW = W - margin.left - margin.right;
+  const plotH = H - margin.top - margin.bottom;
+
+  const stackTotals = d.months.map((_, i) => LOCS.reduce((s, loc) => s + d.monthly_usage_by_loc[loc][i], 0));
+  const maxVal = Math.max(...stackTotals, ...d.monthly_in, 1);
+  const yMax = niceMax(maxVal * 1.12);
+  const yScale = (v) => plotH - (v / yMax) * plotH;
+
+  const g = el('g', {transform:`translate(${margin.left},${margin.top})`}, svg);
+
+  const ticks = 4;
+  for (let i=0;i<=ticks;i++){
+    const v = (yMax/ticks)*i;
+    const y = yScale(v);
+    el('line', {x1:0, x2:plotW, y1:y, y2:y, stroke:'var(--grid)', 'stroke-width':1}, g);
+    const t = el('text', {x:-8, y:y+3, 'text-anchor':'end', class:'tick-label'}, g);
+    t.textContent = v >= 1000 ? (v/1000).toLocaleString('ko-KR') + 'k' : fmt(v);
+  }
+  el('line', {x1:0,x2:0,y1:0,y2:plotH, stroke:'var(--baseline)', 'stroke-width':1}, g);
+  el('line', {x1:0,x2:plotW,y1:plotH,y2:plotH, stroke:'var(--baseline)', 'stroke-width':1}, g);
+
+  const bandW = plotW / months.length;
+  const barW = Math.min(bandW * 0.42, 64);
+
+  months.forEach((mLabel, i) => {
+    const cx = bandW*i + bandW/2;
+    let yCursor = plotH;
+    LOCS.forEach(loc => {
+      const v = d.monthly_usage_by_loc[loc][i];
+      if (v <= 0) return;
+      const h = (v/yMax)*plotH;
+      const rect = el('rect', {
+        x:cx-barW/2, y:yCursor-h, width:barW, height:h,
+        fill:LOC_COLOR[loc], rx:2
+      }, g);
+      rect.style.cursor='pointer';
+      rect.addEventListener('mousemove', (evt) => {
+        const rows = LOCS.map(l => {
+          const vv = d.monthly_usage_by_loc[l][i];
+          return `<div class="tt-row"><span class="tt-dot" style="background:${LOC_COLOR[l]}"></span>${l}: ${fmt(vv)}${unit}</div>`;
+        }).join('');
+        showTooltip(evt, `<div class="tt-title">${d.months[i]}</div>${rows}<div class="tt-row" style="margin-top:4px;opacity:.85">총 입고량: ${fmt(d.monthly_in[i])}${unit}</div>`);
+      });
+      rect.addEventListener('mouseleave', hideTooltip);
+      yCursor -= h;
+    });
+    const t = el('text', {x:cx, y:plotH+18, 'text-anchor':'middle', class:'axis-label'}, g);
+    t.textContent = mLabel;
+  });
+
+  const pts = months.map((_, i) => [bandW*i + bandW/2, yScale(d.monthly_in[i])]);
+  const pathD = pts.map((p,i) => (i===0?'M':'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  el('path', {d:pathD, fill:'none', stroke:'var(--txt-secondary)', 'stroke-width':2, 'stroke-dasharray':'5 4'}, g);
+  pts.forEach((p,i) => {
+    const c = el('circle', {cx:p[0], cy:p[1], r:4, fill:'var(--chart-surface)', stroke:'var(--txt-secondary)', 'stroke-width':2}, g);
+    c.style.cursor='pointer';
+    c.addEventListener('mousemove', (evt) => showTooltip(evt, `<div class="tt-title">${d.months[i]} 입고</div><div class="tt-row">${fmt(d.monthly_in[i])}${unit}</div>`));
+    c.addEventListener('mouseleave', hideTooltip);
+  });
+}
+
+/* ---------------- STOCK AREA/LINE CHART ---------------- */
+function renderStock(material, d){
+  const svg = document.getElementById('chartStock');
+  svg.innerHTML = '';
+  const unit = unitOf(material);
+  const months = d.months.map(m => m.slice(2).replace('-','.') + '월');
+  const W=640, H=300;
+  const margin={top:14,right:14,bottom:28,left:52};
+  const plotW=W-margin.left-margin.right, plotH=H-margin.top-margin.bottom;
+  const maxVal = Math.max(...d.monthly_stock_eom, 1);
+  const yMax = niceMax(maxVal*1.15);
+  const yScale = (v) => plotH - (v/yMax)*plotH;
+  const g = el('g', {transform:`translate(${margin.left},${margin.top})`}, svg);
+
+  const ticks=4;
+  for(let i=0;i<=ticks;i++){
+    const v=(yMax/ticks)*i, y=yScale(v);
+    el('line', {x1:0,x2:plotW,y1:y,y2:y,stroke:'var(--grid)','stroke-width':1}, g);
+    const t = el('text', {x:-8,y:y+3,'text-anchor':'end',class:'tick-label'}, g);
+    t.textContent = v>=1000 ? (v/1000).toLocaleString('ko-KR')+'k' : fmt(v);
+  }
+  el('line', {x1:0,x2:0,y1:0,y2:plotH, stroke:'var(--baseline)','stroke-width':1}, g);
+  el('line', {x1:0,x2:plotW,y1:plotH,y2:plotH, stroke:'var(--baseline)','stroke-width':1}, g);
+
+  const bandW = plotW/months.length;
+  const pts = months.map((_,i) => [bandW*i+bandW/2, yScale(d.monthly_stock_eom[i])]);
+
+  const areaD = 'M' + pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L') + ` L${pts[pts.length-1][0]},${plotH} L${pts[0][0]},${plotH} Z`;
+  el('path', {d:areaD, fill:'var(--accent)', opacity:'0.14'}, g);
+  const lineD = 'M' + pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L');
+  el('path', {d:lineD, fill:'none', stroke:'var(--accent)', 'stroke-width':2.5}, g);
+
+  months.forEach((mLabel,i)=>{
+    const t = el('text', {x:bandW*i+bandW/2, y:plotH+18, 'text-anchor':'middle', class:'axis-label'}, g);
+    t.textContent = mLabel;
+    const c = el('circle', {cx:pts[i][0], cy:pts[i][1], r:4.5, fill:'var(--accent)', stroke:'var(--chart-surface)', 'stroke-width':2}, g);
+    c.style.cursor='pointer';
+    c.addEventListener('mousemove', (evt) => showTooltip(evt, `<div class="tt-title">${d.months[i]} 월말 재고</div><div class="tt-row">${fmt(d.monthly_stock_eom[i])}${unit}</div>`));
+    c.addEventListener('mouseleave', hideTooltip);
+  });
+}
+
+/* ---------------- LOCATION SHARE HBAR ---------------- */
+function renderLocChart(material, d){
+  const svg = document.getElementById('chartLoc');
+  svg.innerHTML = '';
+  const unit = unitOf(material);
+  const items = d.loc_summary;
+  const W=640, H = 44*items.length + 20;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const margin={top:6,right:52,bottom:6,left:96};
+  const plotW = W - margin.left - margin.right;
+  const maxV = Math.max(...items.map(x=>x.qty), 1);
+  const rowH = (H - margin.top - margin.bottom)/items.length;
+  const g = el('g', {transform:`translate(${margin.left},${margin.top})`}, svg);
+
+  items.forEach((it, i) => {
+    const y = i*rowH + rowH*0.22;
+    const bh = rowH*0.56;
+    const w = (it.qty/maxV)*plotW;
+    el('rect', {x:0,y:y,width:plotW,height:bh, fill:'var(--grid)', rx:4}, g);
+    const bar = el('rect', {x:0,y:y,width:Math.max(w,it.qty>0?3:0),height:bh, fill:LOC_COLOR[it.loc], rx:4}, g);
+    bar.style.cursor='pointer';
+    bar.addEventListener('mousemove', (evt) => showTooltip(evt, `<div class="tt-title">${it.loc}</div><div class="tt-row"><span class="tt-dot" style="background:${LOC_COLOR[it.loc]}"></span>${fmt(it.qty)}${unit} (${it.pct}%)</div>`));
+    bar.addEventListener('mouseleave', hideTooltip);
+    const lbl = el('text', {x:-8, y:y+bh/2+4, 'text-anchor':'end', class:'axis-label'}, g);
+    lbl.textContent = it.loc;
+    const val = el('text', {x:plotW+8, y:y+bh/2+4, 'text-anchor':'start', class:'val-label'}, g);
+    val.textContent = `${fmt(it.qty)}${unit} (${it.pct}%)`;
+  });
+}
+
+/* ---------------- ITEM RANK HBAR ---------------- */
+function renderItemsChart(material, d){
+  const svg = document.getElementById('chartItems');
+  svg.innerHTML = '';
+  const unit = unitOf(material);
+  const items = [...d.items_usage].sort((a,b) => b.total - a.total);
+  const W=640, H = Math.max(40*items.length, 40) + 16;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const margin={top:6,right:56,bottom:6,left:150};
+  const plotW = W - margin.left - margin.right;
+  const maxV = Math.max(...items.map(x=>x.total), 1);
+  const rowH = (H - margin.top - margin.bottom)/Math.max(items.length,1);
+  const g = el('g', {transform:`translate(${margin.left},${margin.top})`}, svg);
+
+  items.forEach((it, i) => {
+    const y = i*rowH + rowH*0.24;
+    const bh = rowH*0.52;
+    const w = (it.total/maxV)*plotW;
+    el('rect', {x:0,y:y,width:plotW,height:bh, fill:'var(--grid)', rx:4}, g);
+    const bar = el('rect', {x:0,y:y,width:Math.max(w,it.total>0?3:0),height:bh, fill:'var(--accent)', rx:4}, g);
+    bar.style.cursor='pointer';
+    bar.addEventListener('mousemove', (evt) => {
+      const rows = LOCS.map(l => `<div class="tt-row"><span class="tt-dot" style="background:${LOC_COLOR[l]}"></span>${l}: ${fmt(it[l]||0)}${unit}</div>`).join('');
+      showTooltip(evt, `<div class="tt-title">${it.name} — 합계 ${fmt(it.total)}${unit}</div>${rows}`);
+    });
+    bar.addEventListener('mouseleave', hideTooltip);
+    const lbl = el('text', {x:-8, y:y+bh/2+4, 'text-anchor':'end', class:'axis-label'}, g);
+    lbl.textContent = it.name.length > 16 ? it.name.slice(0,15)+'…' : it.name;
+    const val = el('text', {x:plotW+8, y:y+bh/2+4, 'text-anchor':'start', class:'val-label'}, g);
+    val.textContent = `${fmt(it.total)}${unit}`;
+  });
+}
+
+/* ---------------- DASHBOARD RENDER ---------------- */
+let dashMaterial = 'bean';
+function renderDashboard(){
+  const d = deriveMaterialData(dashMaterial);
+  renderStats(dashMaterial, d);
+  renderLegend();
+  renderCombo(dashMaterial, d);
+  renderStock(dashMaterial, d);
+  renderLocChart(dashMaterial, d);
+  renderItemsChart(dashMaterial, d);
+}
+
+/* ---------------- DETAIL TABLES ---------------- */
+let detailMaterial = 'bean';
+let activeSubtab = 'records';
+let searchTerm = '';
+let lastNewRecordId = null;
+let recSortCol = null; // null | 'type' | 'size' | 'batch' | 'loc'
+let recSortDir = null; // 'asc' | 'desc'
+function recSortCompare(a, b, col){
+  if (col === 'size'){
+    const ai = SIZES.indexOf(a.size); const bi = SIZES.indexOf(b.size);
+    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+  }
+  return String(a[col]||'').localeCompare(String(b[col]||''), 'ko');
+}
+
+function renderRecordsTable(){
+  const d = deriveMaterialData(detailMaterial);
+  const withStock = computeRunningStock(d.recs);
+  const filtered = withStock.filter(r => !searchTerm || r.item.toLowerCase().includes(searchTerm));
+  const dateCol = detailMaterial === 'bean' ? '제조일자' : '소비기한';
+  const qtyCol = detailMaterial === 'bean' ? '수량(개)' : '수량(ea)';
+  const stockCol = detailMaterial === 'bean' ? '재고(g)' : '재고(ea)';
+  /* 원두는 규격(g)이 지정돼 있고 수량이 그 규격의 배수면 "개수"로 보여주고,
+     규격이 없는(예전) 기록은 혼동을 피하려고 총 그람수 뒤에 g를 붙여 보여줍니다. */
+  const qtyCell = (r) => {
+    if (detailMaterial !== 'bean') return fmt(r.qty);
+    const g = SIZE_GRAMS[r.size];
+    if (g && r.qty % g === 0) return fmt(r.qty / g);
+    return fmt(r.qty) + 'g';
+  };
+  const recArrow = (col) => recSortCol === col
+    ? `<span class="sort-arrow">${recSortDir === 'asc' ? '▲' : '▼'}</span>` : '';
+  let html = `<table><thead><tr>
+    <th>날짜</th><th class="sortable" data-sort="type">구분${recArrow('type')}</th><th>품목</th><th>품목코드</th><th class="sortable" data-sort="size">규격${recArrow('size')}</th><th class="sortable" data-sort="batch">${dateCol}${recArrow('batch')}</th><th class="sortable" data-sort="loc">사용처${recArrow('loc')}</th><th class="num">${qtyCol}</th><th class="num">${stockCol}</th><th>메모</th><th>작업</th>
+  </tr></thead><tbody>`;
+  if (filtered.length === 0){
+    html += `<tr class="empty-row"><td colspan="11">검색 결과가 없습니다.</td></tr>`;
+  } else {
+    const listed = recSortCol
+      ? [...filtered].sort((a, b) => {
+          const cmp = recSortCompare(a, b, recSortCol);
+          return recSortDir === 'asc' ? cmp : -cmp;
+        })
+      : filtered.slice().reverse();
+    listed.forEach(r => {
+      const isIn = r.type === '입고';
+      const isNew = r.id === lastNewRecordId;
+      const isEditing = r.id === editingId;
+      const rowClass = [isNew ? 'new-row' : '', isEditing ? 'editing-row' : ''].filter(Boolean).join(' ');
+      html += `<tr${rowClass ? ` class="${rowClass}"` : ''}>
+        <td>${r.date||''}</td>
+        <td><span class="pill ${isIn?'in':'out'}">${r.type}</span></td>
+        <td>${r.item||''}</td>
+        <td class="dim">${r.code||''}</td>
+        <td class="dim">${sizeLabel(r.size)}</td>
+        <td>${r.batch||''}</td>
+        <td>${r.loc && r.loc !== '-' ? r.loc : '<span class="dim">-</span>'}</td>
+        <td class="num">${qtyCell(r)}</td>
+        <td class="num">${fmt(r.stockAfter)}</td>
+        <td class="dim memo-cell" ${r.memo ? `title="${r.memo.replace(/"/g,'&quot;')}"` : ''}>${r.memo||''}</td>
+        <td><div class="row-actions">
+          <button type="button" class="row-btn" data-action="edit" data-id="${r.id}">수정</button>
+          <button type="button" class="row-btn danger" data-action="delete" data-id="${r.id}">삭제</button>
+        </div></td>
+      </tr>`;
+    });
+  }
+  html += '</tbody></table>';
+  document.getElementById('tblRecords').innerHTML = html;
+  lastNewRecordId = null;
+}
+
+let stockHideZero = true;
+let stockSortCol = null; // null | 'item' | 'size' | 'batch'
+let stockSortDir = null; // 'asc' | 'desc'
+function stockSortCompare(a, b, col){
+  if (col === 'size'){
+    const ai = SIZES.indexOf(a.size); const bi = SIZES.indexOf(b.size);
+    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+  }
+  return String(a[col]||'').localeCompare(String(b[col]||''), 'ko');
+}
+
+function renderStockTable(){
+  const d = deriveMaterialData(detailMaterial);
+  let filtered = d.stock_rows.filter(r => !searchTerm || r.item.toLowerCase().includes(searchTerm));
+  if (stockHideZero) filtered = filtered.filter(r => (r.remain||0) > 0);
+  if (stockSortCol){
+    filtered = [...filtered].sort((a,b) => {
+      const cmp = stockSortCompare(a, b, stockSortCol);
+      return stockSortDir === 'asc' ? cmp : -cmp;
+    });
+  }
+  const dateCol = detailMaterial === 'bean' ? '제조일자' : '소비기한';
+  const unit = unitOf(detailMaterial);
+  const stockArrow = (col) => stockSortCol === col
+    ? `<span class="sort-arrow">${stockSortDir === 'asc' ? '▲' : '▼'}</span>` : '';
+  let html = `<table><thead><tr>
+    <th>품목코드</th><th class="sortable" data-sort="item">품목${stockArrow('item')}</th><th class="sortable" data-sort="size">규격${stockArrow('size')}</th><th class="sortable" data-sort="batch">${dateCol}${stockArrow('batch')}</th><th class="num">입고량(${unit})</th><th class="num">사용량(${unit})</th><th class="num">잔여재고(${unit})</th>
+  </tr></thead><tbody>`;
+  if (filtered.length === 0){
+    html += `<tr class="empty-row"><td colspan="7">${stockHideZero ? '재고가 남아있는 항목이 없습니다.' : '검색 결과가 없습니다.'}</td></tr>`;
+  } else {
+    filtered.forEach(r => {
+      const remain = r.remain||0;
+      html += `<tr${remain<=0?' style="color:var(--ink-muted)"':''}>
+        <td class="dim">${r.code||''}</td>
+        <td>${r.item||''}</td>
+        <td class="dim">${sizeLabel(r.size)}</td>
+        <td>${r.batch||''}</td>
+        <td class="num">${fmt(r.in)}</td>
+        <td class="num">${fmt(r.used)}</td>
+        <td class="num" style="font-weight:800; color:${remain>0?'var(--ink)':'inherit'}">${fmt(remain)}</td>
+      </tr>`;
+    });
+  }
+  html += '</tbody></table>';
+  document.getElementById('tblStock').innerHTML = html;
+}
+
+function renderSummary(){
+  const d = deriveMaterialData(detailMaterial);
+  const unit = unitOf(detailMaterial);
+  const itemRows = d.items_usage.map(it => `<tr>
+      <td>${it.name}</td>
+      <td class="dim">${sizeLabel(it.size)}</td>
+      ${LOCS.map(l => `<td class="num">${fmt(it[l]||0)}</td>`).join('')}
+      <td class="num" style="font-weight:800">${fmt(it.total)}</td>
+    </tr>`).join('');
+  const locRows = d.loc_summary.map(it => `<tr>
+      <td><span class="legend-swatch" style="background:${LOC_COLOR[it.loc]};display:inline-block;margin-right:6px;"></span>${it.loc}</td>
+      <td class="num">${fmt(it.qty)}${unit}</td>
+      <td>
+        <div class="bar-cell">
+          <div class="bar-track"><div class="bar-fill" style="width:${it.pct}%; background:${LOC_COLOR[it.loc]}"></div></div>
+          <span style="min-width:42px; text-align:right; font-weight:700; font-size:12px;">${it.pct}%</span>
+        </div>
+      </td>
+    </tr>`).join('');
+  const codeRows = d.stock_by_code.map(g => `<tr${g.remain<=0?' style="color:var(--ink-muted)"':''}>
+      <td class="dim">${g.code||''}</td>
+      <td>${g.item}</td>
+      <td class="dim">${sizeLabel(g.size)}</td>
+      <td class="num">${fmt(g.in)}</td>
+      <td class="num">${fmt(g.used)}</td>
+      <td class="num" style="font-weight:800; color:${g.remain>0?'var(--ink)':'inherit'}">${fmt(g.remain)}</td>
+    </tr>`).join('');
+  /* 규격 구분 없이 품목 하나로 합친 총수량/사용수량/잔여수량. */
+  const itemTotalRows = d.stock_by_item.map(g => `<tr${g.remain<=0?' style="color:var(--ink-muted)"':''}>
+      <td>${g.item}</td>
+      <td class="num">${fmt(g.in)}</td>
+      <td class="num">${fmt(g.used)}</td>
+      <td class="num" style="font-weight:800; color:${g.remain>0?'var(--ink)':'inherit'}">${fmt(g.remain)}</td>
+    </tr>`).join('');
+  const itemTotalSum = d.stock_by_item.reduce((acc,g) => ({in:acc.in+g.in, used:acc.used+g.used, remain:acc.remain+g.remain}), {in:0,used:0,remain:0});
+
+  document.getElementById('summaryWrap').innerHTML = `
+    <div class="summary-grid">
+      <div class="card summary-card">
+        <h3>품목코드별 잔여재고 · 사용량 — 날짜·배치 무관 전체 합계 (${unit})</h3>
+        <div class="table-wrap">
+          <table><thead><tr><th>품목코드</th><th>품목</th><th>규격</th><th class="num">총입고량</th><th class="num">총사용량</th><th class="num">총잔여재고</th></tr></thead>
+          <tbody>${codeRows}</tbody></table>
+        </div>
+      </div>
+      <div class="card summary-card">
+        <h3>사용처별 사용량 합계 (${unit})</h3>
+        <div class="table-wrap">
+          <table><thead><tr><th>사용처</th><th class="num">사용량</th><th>비율</th></tr></thead>
+          <tbody>${locRows}</tbody></table>
+        </div>
+      </div>
+      <div class="card summary-card" style="grid-column:1 / -1;">
+        <h3>품목별 합산 총수량 · 사용수량 · 잔여수량 — 규격 구분 없이 전체 합계 (${unit})</h3>
+        <div class="table-wrap">
+          <table><thead><tr><th>품목</th><th class="num">총수량</th><th class="num">사용수량</th><th class="num">잔여수량</th></tr></thead>
+          <tbody>${itemTotalRows}<tr style="border-top:2px solid var(--accent); font-weight:800;">
+              <td>합계</td>
+              <td class="num">${fmt(itemTotalSum.in)}</td>
+              <td class="num">${fmt(itemTotalSum.used)}</td>
+              <td class="num">${fmt(itemTotalSum.remain)}</td>
+            </tr></tbody></table>
+        </div>
+      </div>
+      <div class="card summary-card" style="grid-column:1 / -1;">
+        <h3>품목별 · 사용처별 사용량 (${unit})</h3>
+        <div class="table-wrap">
+          <table><thead><tr><th>품목</th><th>규격</th>${LOCS.map(l=>`<th class="num">${l}</th>`).join('')}<th class="num">합계</th></tr></thead>
+          <tbody>${itemRows}</tbody></table>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderDetail(opts){
+  renderRecordsTable();
+  renderStockTable();
+  renderSummary();
+  /* "로트별 정리" 보고서는 원두(규격·제조일자 기준 로트) 전용이라 2차가공품 탭에서는 숨깁니다. */
+  const btnLotReport = document.getElementById('btnLotReport');
+  if (btnLotReport) btnLotReport.style.display = detailMaterial === 'bean' ? '' : 'none';
+  /* refreshFormContext() rebuilds the item/batch <datalist> options, which
+     can reset an in-progress keystroke in Chromium if it runs while that
+     input has focus. Only rebuild it on deliberate context changes (initial
+     load, material switch, form reset) — never on a background re-render
+     triggered by a live db update, so typing in the form is never
+     interrupted by someone else's (or our own periodic) data sync. */
+  if (opts && opts.refreshForm) refreshFormContext();
+  fitTableWraps();
+}
+
+/* ---------------- FULL-HEIGHT TABLE SIZING ----------------
+   매 9초 폴링·입력·삭제 때마다 renderDetail()이 호출되는데, 예전에는 이 함수가
+   매번 테이블 높이를 0px로 접었다가 한 프레임 뒤에 다시 펼치는 방식이어서, 그
+   순간 테이블이 깜빡이며 "리셋"되는 것처럼 보였습니다. 실제로 폭/높이가 바뀌는
+   경우(창 크기 변경, 탭 전환으로 패널이 보였다 숨겨질 때)만 0px로 접었다가
+   다시 재는 게 필요하고, 데이터만 갱신되는 일반적인 재렌더링은 그냥 바로
+   다시 계산해서 끼워 넣으면 됩니다 — 그래서 강제로 접는 경우와 아닌 경우를
+   구분합니다. */
+function fitTableWraps(forceReset){
+  if (!document.getElementById('tab-detail').classList.contains('active')) return;
+  const activePanel = document.querySelector('.detail-panel.active');
+  if (!activePanel || activePanel.dataset.panel === 'summary') return;
+  const wrap = activePanel.querySelector('.table-wrap');
+  if (!wrap) return;
+  const apply = () => {
+    const top = wrap.getBoundingClientRect().top;
+    const h = Math.max(240, Math.round(window.innerHeight - top - 20));
+    wrap.style.height = h + 'px';
+  };
+  if (forceReset){
+    wrap.style.height = '0px';
+    requestAnimationFrame(apply);
+  } else {
+    apply();
+  }
+}
+window.addEventListener('resize', () => fitTableWraps(true));
+window.addEventListener('orientationchange', () => fitTableWraps(true));
+
+/* ================= ADD-RECORD FORM ================= */
+let formType = '입고';
+let editingId = null;
+const formCard = document.querySelector('.form-card');
+const fDate = document.getElementById('fDate');
+const fItem = document.getElementById('fItem');
+const fCode = document.getElementById('fCode');
+const fSize = document.getElementById('fSize');
+const fSizeField = document.getElementById('fSizeField');
+const fBatch = document.getElementById('fBatch');
+const fBatchLabel = document.getElementById('fBatchLabel');
+const fBatchHint = document.getElementById('fBatchHint');
+const fLoc = document.getElementById('fLoc');
+const fQty = document.getElementById('fQty');
+const fQtyUnit = document.getElementById('fQtyUnit');
+const fQtyHint = document.getElementById('fQtyHint');
+const fMemo = document.getElementById('fMemo');
+const fSubmit = document.getElementById('fSubmit');
+const fCancelEdit = document.getElementById('fCancelEdit');
+const formMsg = document.getElementById('formMsg');
+const formTitle = document.getElementById('formTitle');
+const itemList = document.getElementById('itemList');
+const batchList = document.getElementById('batchList');
+let codeAutoFilled = true;
+
+function setFormType(type){
+  formType = type;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+  const isUsage = type === '사용';
+  fLoc.disabled = !isUsage;
+  fLoc.required = isUsage;
+  if (!isUsage) fLoc.value = '';
+}
+
+function resetFormToAdd(){
+  editingId = null;
+  formCard.classList.remove('editing');
+  fCancelEdit.hidden = true;
+  formTitle.textContent = '새 기록 추가 — ' + (detailMaterial==='bean' ? '원두' : '2차가공품');
+  fSubmit.textContent = '저장';
+  setFormType('입고');
+  fDate.value = localYMD(new Date());
+  fItem.value = ''; fCode.value=''; fSize.value=''; fBatch.value=''; fQty.value=''; fLoc.value=''; fMemo.value='';
+  codeAutoFilled = true;
+  fBatchHint.textContent = ''; fBatchHint.className = 'hint';
+  refreshFormContext();
+}
+
+function startEdit(id){
+  const rec = records.find(r => r.id === id && r.material === detailMaterial);
+  if (!rec) return;
+  editingId = id;
+  formCard.classList.add('editing');
+  fCancelEdit.hidden = false;
+  formTitle.textContent = '기록 수정 — ' + (detailMaterial==='bean' ? '원두' : '2차가공품');
+  fSubmit.textContent = '수정 저장';
+  setFormType(rec.type);
+  fDate.value = rec.date;
+  fItem.value = rec.item;
+  fCode.value = rec.code || '';
+  codeAutoFilled = false;
+  fSize.value = rec.size || '';
+  fBatch.value = rec.batch;
+  fLoc.value = rec.type === '사용' ? rec.loc : '';
+  fMemo.value = rec.memo || '';
+  if (rec.material === 'bean'){
+    if (rec.type === '사용' || rec.size === 'custom'){
+      /* "사용" 기록과 직접입력(g) 규격은 개수 환산 없이 저장된 총 그람수를 그대로 보여줍니다. */
+      fQty.value = rec.qty || '';
+    } else {
+      const g = SIZE_GRAMS[rec.size];
+      /* 규격이 있고 수량이 그 규격의 배수면 개수로 역산, 아니면(규격 도입 전 옛 기록 등)
+         비워두고 힌트에 기존 총 수량을 보여줘서 사용자가 직접 개수를 입력하게 합니다. */
+      fQty.value = (g && rec.qty % g === 0) ? (rec.qty / g) : '';
+    }
+  } else {
+    fQty.value = rec.qty;
+  }
+  updateQtyUnitLabel();
+  updateBatchList();
+  updateBatchHint();
+  updateQtyHint(rec);
+  renderRecordsTable();
+  formCard.scrollIntoView({behavior:'smooth', block:'start'});
+  fItem.focus();
+}
+
+async function deleteRecordById(id){
+  const rec = records.find(r => r.id === id);
+  if (!rec) return;
+  const label = `${rec.date} · ${rec.type} · ${rec.item} (${fmt(rec.qty)}${unitOf(rec.material)})`;
+  if (!window.confirm(`다음 기록을 삭제할까요?\n\n${label}\n\n삭제하면 되돌릴 수 없습니다.`)) return;
+  try{
+    if (usingSheetSync){
+      await postToSheet({action:'delete', id});
+      await fetchRecordsFromSheet(false);
+    } else {
+      records = records.filter(r => r.id !== id);
+      renderDashboard();
+      renderDetail();
+    }
+    if (editingId === id) resetFormToAdd();
+  } catch(e){
+    console.error(e);
+    window.alert((e && e.message) ? e.message : '삭제에 실패했습니다. 다시 시도해주세요.');
+  }
+}
+
+document.getElementById('tblRecords').addEventListener('click', (evt) => {
+  const th = evt.target.closest('th.sortable');
+  if (th){
+    const col = th.dataset.sort;
+    if (recSortCol === col){
+      recSortDir = recSortDir === 'asc' ? 'desc' : recSortDir === 'desc' ? null : 'asc';
+      if (recSortDir === null) recSortCol = null;
+    } else {
+      recSortCol = col;
+      recSortDir = 'asc';
+    }
+    renderRecordsTable();
+    return;
+  }
+  const btn = evt.target.closest('.row-btn');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.action === 'edit') startEdit(id);
+  else if (btn.dataset.action === 'delete') deleteRecordById(id);
+});
+
+fCancelEdit.addEventListener('click', () => { resetFormToAdd(); });
+
+fDate.value = localYMD(new Date());
+
+document.querySelectorAll('.type-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    setFormType(btn.dataset.type);
+    updateQtyUnitLabel();
+    updateBatchList();
+    updateBatchHint();
+    updateQtyHint();
+  });
+});
+
+fCode.addEventListener('input', () => { codeAutoFilled = false; });
+
+function itemNamesFor(material){
+  return [...new Set(records.filter(r=>r.material===material).map(r=>r.item))].sort((a,b)=>a.localeCompare(b,'ko'));
+}
+function batchesForItem(material, itemName, size, excludeId){
+  const map = new Map();
+  records.filter(r=>r.material===material && r.item===itemName && r.id!==excludeId
+    && (material!=='bean' || (r.size||'')===(size||''))).forEach(r => {
+    if(!map.has(r.batch)) map.set(r.batch, {batch:r.batch, code:r.code, in:0, used:0});
+    const g = map.get(r.batch);
+    if (r.type==='입고') g.in += r.qty; else g.used += r.qty;
+    if (r.code) g.code = r.code;
+  });
+  return [...map.values()].map(g=>({...g, remain:g.in-g.used}));
+}
+
+function refreshFormContext(){
+  if (!editingId){
+    formTitle.textContent = '새 기록 추가 — ' + (detailMaterial==='bean' ? '원두' : '2차가공품');
+  }
+  fBatchLabel.textContent = detailMaterial==='bean' ? '제조일자' : '소비기한';
+  fBatch.placeholder = detailMaterial==='bean' ? '예: 26.09.16' : '예: 27.09.16';
+  updateQtyUnitLabel();
+  fSizeField.style.display = detailMaterial==='bean' ? '' : 'none';
+  itemList.innerHTML = itemNamesFor(detailMaterial).map(n=>`<option value="${n}">`).join('');
+  if (fLoc.options.length <= 1){
+    fLoc.innerHTML = '<option value="">선택</option>' + LOCS.map(l=>`<option value="${l}">${l}</option>`).join('');
+  }
+  updateBatchList();
+  updateBatchHint();
+  updateQtyHint();
+}
+
+/* 원두는 "수량"칸에 그람이 아니라 "규격 기준 개수"를 입력받아, 규격×개수를
+   총 그람수로 자동 환산합니다 (예: 500g 규격에 2개 입력 → 1,000g). 이 환산된
+   총 그람수가 실제로 저장/집계되는 값이라, 잔여재고·사용량 계산은 전과 동일하게
+   그람 단위로 정확히 맞습니다.
+   다만 "1kg 봉투에 200g을 더 넣었다" 같이 정해진 규격에 딱 안 맞는 경우를 위해,
+   규격을 "직접입력(g)"으로 고르면 개수×규격 계산 없이 입력한 숫자를 총 그람수로
+   그대로 저장합니다.
+   "사용"은 애초에 봉투 단위로 딱 떨어지게 쓰는 일이 거의 없어서(예: 1kg 중 500g만
+   사용) 개수×규격 환산을 아예 적용하지 않고, 수량 입력란에 쓴 그람 수를 그대로
+   저장합니다. 이때도 규격은 "어느 로트(품목+규격+제조일자)에서 차감할지"를 정하는
+   용도로는 그대로 선택해야 합니다. */
+function qtyToGrams(size, rawQty, type){
+  const count = Number(rawQty) || 0;
+  if (type === '사용' || size === 'custom') return count > 0 ? Math.round(count) : 0;
+  const g = SIZE_GRAMS[size];
+  return (g && count > 0) ? Math.round(g * count) : 0;
+}
+function updateQtyUnitLabel(){
+  if (detailMaterial !== 'bean'){
+    fQtyUnit.textContent = unitOf(detailMaterial);
+    fQty.placeholder = '0';
+    return;
+  }
+  if (formType === '사용' || fSize.value === 'custom'){
+    fQtyUnit.textContent = 'g';
+    fQty.placeholder = formType === '사용' ? '예: 500' : '예: 1200';
+  } else {
+    fQtyUnit.textContent = '개';
+    fQty.placeholder = '예: 2';
+  }
+}
+function updateQtyHint(editingRec){
+  if (detailMaterial !== 'bean'){ fQtyHint.textContent = ''; fQtyHint.className = 'hint'; return; }
+  if (formType === '사용'){
+    const q = Number(fQty.value) || 0;
+    fQtyHint.textContent = q
+      ? `= 이 로트에서 ${fmt(q)}g 을 차감합니다`
+      : (fSize.value ? '이 로트에서 실제로 사용한 그람 수를 입력해주세요.' : '먼저 규격(로트)을 선택해주세요.');
+    fQtyHint.className = q ? 'hint ok' : 'hint';
+    return;
+  }
+  if (fSize.value === 'custom'){
+    const q = Number(fQty.value) || 0;
+    fQtyHint.textContent = q
+      ? `= 총 ${fmt(q)}g 로 저장됩니다`
+      : '규격이 딱 맞지 않는 경우, 총 그람수를 직접 입력해주세요.';
+    fQtyHint.className = q ? 'hint ok' : 'hint';
+    return;
+  }
+  const g = SIZE_GRAMS[fSize.value];
+  if (!g){
+    fQtyHint.textContent = editingRec && editingRec.qty
+      ? `규격을 선택하면 개수로 환산합니다. (기존 총 수량: ${fmt(editingRec.qty)}g)`
+      : '규격을 먼저 선택하면 개수 입력 시 총 그람수가 자동 계산됩니다.';
+    fQtyHint.className = 'hint';
+    return;
+  }
+  const count = Number(fQty.value) || 0;
+  if (!count){ fQtyHint.textContent = ''; fQtyHint.className = 'hint'; return; }
+  fQtyHint.textContent = `= 총 ${fmt(g * count)}g 로 저장됩니다`;
+  fQtyHint.className = 'hint ok';
+}
+
+fItem.addEventListener('input', () => {
+  updateBatchList();
+  updateBatchHint();
+  if (codeAutoFilled){
+    const matches = records.filter(r=>r.material===detailMaterial && r.item===fItem.value && r.code);
+    fCode.value = matches.length ? matches[matches.length-1].code : '';
+  }
+});
+fSize.addEventListener('change', () => { updateQtyUnitLabel(); updateBatchList(); updateBatchHint(); updateQtyHint(); });
+fBatch.addEventListener('input', updateBatchHint);
+
+function updateBatchList(){
+  batchList.innerHTML = batchesForItem(detailMaterial, fItem.value, fSize.value, editingId).map(b=>`<option value="${b.batch}">`).join('');
+}
+function updateBatchHint(){
+  const unit = unitOf(detailMaterial);
+  const batches = batchesForItem(detailMaterial, fItem.value, fSize.value, editingId);
+  const match = batches.find(b => b.batch === fBatch.value);
+  if (!fItem.value || !fBatch.value){
+    fBatchHint.textContent = '';
+    fBatchHint.className = 'hint';
+    return;
+  }
+  if (!match){
+    if (formType === '입고'){
+      fBatchHint.textContent = '새 배치로 등록됩니다.';
+      fBatchHint.className = 'hint';
+    } else {
+      fBatchHint.textContent = '일치하는 기존 배치가 없습니다. 입고 기록을 먼저 확인해주세요.';
+      fBatchHint.className = 'hint warn';
+    }
+    return;
+  }
+  if (formType === '사용'){
+    const qty = detailMaterial==='bean' ? qtyToGrams(fSize.value, fQty.value, formType) : (Number(fQty.value)||0);
+    if (qty > match.remain){
+      fBatchHint.textContent = `현재 재고 ${fmt(match.remain)}${unit} — 입력한 수량이 재고보다 많습니다.`;
+      fBatchHint.className = 'hint warn';
+    } else {
+      fBatchHint.textContent = `현재 재고 ${fmt(match.remain)}${unit}`;
+      fBatchHint.className = 'hint ok';
+    }
+  } else {
+    fBatchHint.textContent = `현재 재고 ${fmt(match.remain)}${unit} (기존 배치에 추가)`;
+    fBatchHint.className = 'hint';
+  }
+}
+fQty.addEventListener('input', () => { updateBatchHint(); updateQtyHint(); });
+/* 원두/2차가공품 세그먼트 버튼 클릭 처리는 뒤로가기 히스토리까지 함께 관리하는
+   navigateTo()로 아래 WIRING 쪽에서 한 번에 묶어서 등록합니다. */
+
+/* ================= 오늘의 커피 캘린더 ================= */
+/* 주간 입출고 기록과는 별개로, "오늘은 어떤 원두가 나가는지" 미리 계획해서 보여주는
+   캘린더입니다. 직원식당은 품목·중량·수량·제조일자까지, 생산부 휴게실은 품목명만
+   입력합니다. 하루 한 칸에 제조일자가 다른 원두를 여러 개 함께 넣는 경우도 있어서
+   (예: 블렌드를 두 가지 원두로 번갈아 제공) 칸마다 "목록(entries)"으로 관리하고,
+   같은 칸을 다시 클릭하면 모달에서 추가·수정·삭제할 수 있습니다. */
+let coffeeCalEntries = []; // {id, date:'YYYY-MM-DD', loc:'canteen'|'production', item, size, qty, batch, noService}
+/* 직원식당 원두의 배치브루 레시피(원두 중량·물의 양·분쇄도·얼음량)는 캘린더 화면에는
+   보여주지 않지만, 날짜·원두명 기준으로 따로 저장해둡니다. 캘린더 입력 모달에서 같은
+   원두 옆에 입력란만 함께 두고, 데이터는 coffeeCalEntries와는 별도의 목록/시트에 둡니다. */
+let brewRecipes = []; // {id, date:'YYYY-MM-DD', item, type:'아이스'|'핫', weight, water, grind, ice, extraWater, note}
+function brewRecipeFor(date, item){
+  return brewRecipes.find(r => r.date === date && r.item === item);
+}
+/* 핫/아이스 구분은 내부적으로는 그대로 '핫'/'아이스' 값을 저장·비교하지만(기존 저장 데이터와
+   호환), 화면에 보여줄 때만 영문 "HOT"/"ICE"로 표시합니다. */
+function rtypeLabel(rtype){ return rtype === '핫' ? 'HOT' : 'ICE'; }
+/* 저장된 레시피 목록을 품목명(검색어) 기준으로 걸러서, 원두명 오름차순 → 같은 원두는
+   최신 날짜순으로 정렬합니다. "브루잉 레시피" 탭 목록과, 캘린더 입력창의 "레시피
+   목록에서 선택" 팝업이 똑같은 이 목록을 그대로 재사용합니다. */
+function filteredBrewRecipes(term){
+  const t = (term||'').trim().toLowerCase();
+  return brewRecipes.filter(r => !t || r.item.toLowerCase().includes(t))
+    .slice().sort((a,b) => a.item.localeCompare(b.item,'ko') || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+const CC_WEEKDAYS = ['월','화','수','목','금','토','일'];
+const CC_WEEKS_SHOWN = 4;
+/* 관공서 공휴일(+대체공휴일) 목록. 음력 기반(설날/추석/부처님오신날)이라 매년 날짜가 바뀌어서
+   하드코딩이 필요합니다. 한국천문연구원(astro.kasi.re.kr) 달력 데이터를 기준으로 작성했고,
+   공공기관이 쉬지 않는 근로자의 날(5/1)·제헌절(7/17)은 일부러 제외했습니다.
+   필요하면 이 목록에 연도를 더 추가하거나 날짜를 조정해 주세요. */
+const KR_HOLIDAYS = {
+  '2026-01-01': '신정',
+  '2026-02-16': '설날 연휴',
+  '2026-02-17': '설날',
+  '2026-02-18': '설날 연휴',
+  '2026-03-01': '삼일절',
+  '2026-03-02': '대체공휴일(삼일절)',
+  '2026-05-05': '어린이날',
+  '2026-05-24': '부처님오신날',
+  '2026-05-25': '대체공휴일(부처님오신날)',
+  '2026-06-03': '전국동시지방선거일',
+  '2026-06-06': '현충일',
+  '2026-08-15': '광복절',
+  '2026-08-17': '대체공휴일(광복절)',
+  '2026-09-24': '추석 연휴',
+  '2026-09-25': '추석',
+  '2026-09-26': '추석 연휴',
+  '2026-10-03': '개천절',
+  '2026-10-05': '대체공휴일(개천절)',
+  '2026-10-09': '한글날',
+  '2026-12-25': '성탄절',
+  '2027-01-01': '신정',
+  '2027-02-06': '설날 연휴',
+  '2027-02-07': '설날',
+  '2027-02-08': '설날 연휴',
+  '2027-02-09': '대체공휴일(설날)',
+  '2027-03-01': '삼일절',
+  '2027-05-05': '어린이날',
+  '2027-05-13': '부처님오신날',
+  '2027-06-06': '현충일',
+  '2027-08-15': '광복절',
+  '2027-08-16': '대체공휴일(광복절)',
+  '2027-09-14': '추석 연휴',
+  '2027-09-15': '추석',
+  '2027-09-16': '추석 연휴',
+  '2027-10-03': '개천절',
+  '2027-10-04': '대체공휴일(개천절)',
+  '2027-10-09': '한글날',
+  '2027-10-11': '대체공휴일(한글날)',
+  '2027-12-25': '성탄절',
+  '2027-12-27': '대체공휴일(성탄절)',
+};
+
+function mondayOf(d){
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = x.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  x.setDate(x.getDate() + diff);
+  return x;
+}
+function addDays(d, n){
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() + n);
+  return x;
+}
+function mdLabel(d){ return `${d.getMonth()+1}/${d.getDate()}`; }
+
+let coffeeCalStart = mondayOf(new Date());
+
+function coffeeEntriesFor(dateStr, loc){
+  return coffeeCalEntries.filter(e => e.date === dateStr && e.loc === loc);
+}
+function renderCoffeeCell(dateStr, loc){
+  const entries = coffeeEntriesFor(dateStr, loc);
+  if (entries.some(e => e.noService)) return `<div class="cc-noservice">제공없음</div>`;
+  if (!entries.length) return `<div class="cc-empty">+ 입력</div>`;
+  return entries.map(e => {
+    if (loc === 'production'){
+      return `<div class="cc-entry">${e.item}</div>`;
+    }
+    const sizeTxt = e.size ? ` ${e.size}` : '';
+    const qtyTxt = (Number(e.qty) > 1) ? ` ×${e.qty}` : '';
+    const hasRecipe = !!brewRecipeFor(dateStr, e.item);
+    const flagTxt = hasRecipe ? ` <span class="cc-recipe-flag" title="배치브루 레시피 등록됨">Ⓡ</span>` : '';
+    const batchTxt = e.batch ? `<div class="cc-batch">제조일자 ${e.batch}</div>` : '';
+    return `<div class="cc-entry">${e.item}${flagTxt}${sizeTxt}${qtyTxt}</div>${batchTxt}`;
+  }).join('');
+}
+function ccFormatRangeLabel(start, weeksCount){
+  const end = addDays(start, weeksCount*7 - 1);
+  const f = (d) => `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+  return `${f(start)} ~ ${f(end)}`;
+}
+function renderCoffeeTab(){
+  const table = document.getElementById('coffeeCalTable');
+  if (!table) return;
+  const thead = `<thead><tr>
+      <th class="cc-label-col"></th>
+      ${CC_WEEKDAYS.map((w,i)=>`<th class="${i===5?'cc-sat':i===6?'cc-sun':''}">${w}</th>`).join('')}
+    </tr></thead>`;
+  let rows = '';
+  for (let w = 0; w < CC_WEEKS_SHOWN; w++){
+    const weekStart = addDays(coffeeCalStart, w*7);
+    const days = Array.from({length:7}, (_,i) => addDays(weekStart, i));
+    rows += `<tr class="cc-date-row">
+      <td class="cc-label-col"></td>
+      ${days.map((d,i)=>{
+        const dStr = localYMD(d);
+        const holidayName = KR_HOLIDAYS[dStr];
+        const cls = holidayName ? 'cc-holiday' : (i===5?'cc-sat':i===6?'cc-sun':'');
+        const title = holidayName ? ` title="${holidayName}"` : '';
+        return `<td class="${cls}"${title}>${mdLabel(d)}</td>`;
+      }).join('')}
+    </tr>`;
+    rows += `<tr class="cc-row cc-row-canteen">
+      <td class="cc-label-col">직원식당</td>
+      ${days.map(d => `<td class="cc-cell" data-date="${localYMD(d)}" data-loc="canteen">${renderCoffeeCell(localYMD(d),'canteen')}</td>`).join('')}
+    </tr>`;
+    rows += `<tr class="cc-row cc-row-production">
+      <td class="cc-label-col">생산부 휴게실</td>
+      ${days.map(d => `<td class="cc-cell" data-date="${localYMD(d)}" data-loc="production">${renderCoffeeCell(localYMD(d),'production')}</td>`).join('')}
+    </tr>`;
+  }
+  table.innerHTML = thead + '<tbody>' + rows + '</tbody>';
+  const rangeLabel = document.getElementById('ccRangeLabel');
+  if (rangeLabel) rangeLabel.textContent = ccFormatRangeLabel(coffeeCalStart, CC_WEEKS_SHOWN);
+}
+
+document.getElementById('coffeeCalTable').addEventListener('click', (evt) => {
+  const cell = evt.target.closest('.cc-cell');
+  if (!cell) return;
+  openCoffeeModal(cell.dataset.date, cell.dataset.loc);
+});
+document.getElementById('ccPrev').addEventListener('click', () => { coffeeCalStart = addDays(coffeeCalStart, -7*CC_WEEKS_SHOWN); renderCoffeeTab(); });
+document.getElementById('ccNext').addEventListener('click', () => { coffeeCalStart = addDays(coffeeCalStart, 7*CC_WEEKS_SHOWN); renderCoffeeTab(); });
+document.getElementById('ccToday').addEventListener('click', () => { coffeeCalStart = mondayOf(new Date()); renderCoffeeTab(); });
+
+/* ---- 입력 모달 ---- */
+let ccModalDate = null, ccModalLoc = null, ccModalRows = [];
+function toggleCoffeeModalRowsVisibility(){
+  const noService = document.getElementById('coffeeNoServiceCk').checked;
+  document.getElementById('coffeeModalRows').style.display = noService ? 'none' : '';
+  document.getElementById('coffeeAddRowBtn').style.display = noService ? 'none' : '';
+}
+function renderCoffeeModalRows(){
+  const wrap = document.getElementById('coffeeModalRows');
+  wrap.innerHTML = ccModalRows.map((row, idx) => {
+    if (ccModalLoc === 'production'){
+      return `<div class="cc-row-wrap" data-idx="${idx}">
+        <div class="cc-row-fields">
+          <div class="field" style="flex:1 1 220px;">
+            <label>품목(원두명)</label>
+            <input type="text" class="cc-f-item" list="itemList" value="${row.item||''}" placeholder="품목명 입력">
+          </div>
+          ${ccModalRows.length > 1 ? `<button type="button" class="row-btn danger cc-del-btn">삭제</button>` : ''}
+        </div>
+      </div>`;
+    }
+    const recipe = row.recipe || {};
+    const rtype = recipe.type === '핫' ? '핫' : '아이스';
+    return `<div class="cc-row-wrap" data-idx="${idx}">
+      <div class="cc-row-fields">
+        <div class="field" style="flex:2 1 160px;">
+          <label>품목(원두명)</label>
+          <input type="text" class="cc-f-item" list="itemList" value="${row.item||''}" placeholder="품목명 입력">
+        </div>
+        <div class="field" style="flex:1 1 90px;">
+          <label>중량</label>
+          <input type="text" class="cc-f-size" value="${row.size||''}" placeholder="예: 200g">
+        </div>
+        <div class="field" style="flex:1 1 70px;">
+          <label>수량</label>
+          <input type="number" class="cc-f-qty" min="1" step="1" value="${row.qty||1}">
+        </div>
+        <div class="field" style="flex:1 1 110px;">
+          <label>제조일자</label>
+          <input type="text" class="cc-f-batch" value="${row.batch||''}" placeholder="예: 10/15">
+        </div>
+        ${ccModalRows.length > 1 ? `<button type="button" class="row-btn danger cc-del-btn">삭제</button>` : ''}
+      </div>
+      <div class="cc-recipe-block">
+        <div class="cc-recipe-label">배치브루 레시피 <span class="cc-recipe-hint">(캘린더 화면에는 표시되지 않아요)</span>
+          <button type="button" class="cc-pick-recipe-btn">레시피 목록에서 선택</button>
+        </div>
+        <div class="cc-recipe-type-toggle">
+          <button type="button" class="cc-recipe-type-btn ${rtype==='핫'?'active':''}" data-rtype="핫">${rtypeLabel('핫')}</button>
+          <button type="button" class="cc-recipe-type-btn ${rtype==='아이스'?'active':''}" data-rtype="아이스">${rtypeLabel('아이스')}</button>
+        </div>
+        <div class="cc-row-fields">
+          <div class="field" style="flex:1 1 90px;">
+            <label>원두 중량(g)</label>
+            <input type="text" class="cc-f-rweight" value="${recipe.weight||''}" placeholder="예: 60">
+          </div>
+          <div class="field" style="flex:1 1 90px;">
+            <label>물의 양(ml)</label>
+            <input type="text" class="cc-f-rwater" value="${recipe.water||''}" placeholder="예: 900">
+          </div>
+          <div class="field" style="flex:1 1 90px;">
+            <label>분쇄도</label>
+            <input type="text" class="cc-f-rgrind" value="${recipe.grind||''}" placeholder="예: 4.5">
+          </div>
+          ${rtype === '핫' ? `
+          <div class="field" style="flex:1 1 90px;">
+            <label>추가 물의양(ML)</label>
+            <input type="text" class="cc-f-rextrawater" value="${recipe.extraWater||''}" placeholder="예: 200">
+          </div>` : `
+          <div class="field" style="flex:1 1 90px;">
+            <label>얼음량(%)</label>
+            <input type="text" class="cc-f-rice" value="${recipe.ice||''}" placeholder="예: 30">
+          </div>`}
+        </div>
+        <div class="cc-row-fields">
+          <div class="field" style="flex:1 1 100%;">
+            <label>비고</label>
+            <input type="text" class="cc-f-rnote" value="${recipe.note||''}" placeholder="예: 원액, 코닉 그라인더 등">
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function openCoffeeModal(dateStr, loc){
+  ccModalDate = dateStr; ccModalLoc = loc;
+  const d = new Date(dateStr + 'T00:00:00');
+  const wd = CC_WEEKDAYS[(d.getDay()+6)%7];
+  document.getElementById('coffeeModalTitle').textContent =
+    `${d.getMonth()+1}/${d.getDate()} (${wd}) · ${loc==='canteen' ? '직원식당' : '생산부 휴게실'}`;
+  const entries = coffeeEntriesFor(dateStr, loc);
+  const existingNoService = entries.some(e => e.noService);
+  ccModalRows = existingNoService ? [] : entries.map(e => {
+    const recipe = loc === 'canteen' ? brewRecipeFor(dateStr, e.item) : null;
+    return {
+      id: e.id, item: e.item, size: e.size, qty: e.qty||1, batch: e.batch,
+      recipeId: recipe ? recipe.id : null,
+      recipe: {
+        type: recipe && recipe.type === '핫' ? '핫' : '아이스',
+        weight: recipe ? recipe.weight : '', water: recipe ? recipe.water : '', grind: recipe ? recipe.grind : '',
+        ice: recipe ? recipe.ice : '', extraWater: recipe ? recipe.extraWater : '', note: recipe ? recipe.note : '',
+      },
+    };
+  });
+  if (!existingNoService && ccModalRows.length === 0) ccModalRows.push({item:'', size:'', qty:1, batch:'', recipeId:null, recipe:{type:'아이스',weight:'',water:'',grind:'',ice:'',extraWater:'',note:''}});
+  document.getElementById('coffeeNoServiceWrap').style.display = loc === 'canteen' ? '' : 'none';
+  document.getElementById('coffeeNoServiceCk').checked = existingNoService;
+  document.getElementById('coffeeModalMsg').textContent = '';
+  document.getElementById('coffeeModalMsg').className = 'form-msg';
+  renderCoffeeModalRows();
+  toggleCoffeeModalRowsVisibility();
+  document.getElementById('coffeeModalOverlay').classList.add('open');
+}
+function closeCoffeeModal(){
+  document.getElementById('coffeeModalOverlay').classList.remove('open');
+}
+async function saveCoffeeModal(){
+  const msg = document.getElementById('coffeeModalMsg');
+  msg.textContent=''; msg.className='form-msg';
+  const noService = document.getElementById('coffeeNoServiceCk').checked;
+  const saveBtn = document.getElementById('coffeeModalSave');
+  saveBtn.disabled = true; saveBtn.textContent = '저장 중…';
+  try{
+    const original = coffeeEntriesFor(ccModalDate, ccModalLoc);
+    const originalIds = original.map(e => e.id);
+    const keepIds = new Set();
+    const toUpsert = [];
+    if (noService){
+      const existingNoService = original.find(e => e.noService);
+      if (existingNoService){
+        keepIds.add(existingNoService.id);
+      } else {
+        toUpsert.push({date:ccModalDate, loc:ccModalLoc, noService:true, item:'', size:'', qty:1, batch:''});
+      }
+    } else {
+      ccModalRows.forEach(row => {
+        const item = String(row.item||'').trim();
+        if (!item) return;
+        const rec = {
+          date: ccModalDate, loc: ccModalLoc, noService:false, item,
+          size: ccModalLoc==='canteen' ? String(row.size||'').trim() : '',
+          qty: ccModalLoc==='canteen' ? (Number(row.qty)||1) : 1,
+          batch: ccModalLoc==='canteen' ? String(row.batch||'').trim() : '',
+        };
+        if (row.id){ rec.id = row.id; keepIds.add(row.id); }
+        toUpsert.push(rec);
+      });
+    }
+    const toDelete = originalIds.filter(id => !keepIds.has(id));
+
+    /* 배치브루 레시피는 직원식당 칸에서만, 그리고 해당 원두 항목이 실제로 남아있을 때만
+       같이 저장합니다. 레시피 칸을 전부 비우거나 그 원두 항목 자체를 지우면 레시피도
+       함께 삭제합니다. */
+    const recipeToUpsert = [];
+    const recipeToDelete = [];
+    if (ccModalLoc === 'canteen'){
+      ccModalRows.forEach(row => {
+        const item = String(row.item||'').trim();
+        const entryKept = !noService && !!item;
+        const r = row.recipe || {};
+        const rtype = r.type === '핫' ? '핫' : '아이스';
+        const weight = (r.weight||'').toString().trim();
+        const water = (r.water||'').toString().trim();
+        const grind = (r.grind||'').toString().trim();
+        const ice = rtype === '아이스' ? (r.ice||'').toString().trim() : '';
+        const extraWater = rtype === '핫' ? (r.extraWater||'').toString().trim() : '';
+        const note = (r.note||'').toString().trim();
+        const hasRecipeData = !!(weight || water || grind || ice || extraWater || note);
+        if (entryKept && hasRecipeData){
+          const rec = {date: ccModalDate, item, type: rtype, weight, water, grind, ice, extraWater, note};
+          if (row.recipeId) rec.id = row.recipeId;
+          recipeToUpsert.push(rec);
+        } else if (row.recipeId){
+          recipeToDelete.push(row.recipeId);
+        }
+      });
+    }
+
+    if (usingSheetSync){
+      for (const id of toDelete){ await postToSheet({target:'cal', action:'delete', id}); }
+      for (const rec of toUpsert){
+        await postToSheet({target:'cal', action: rec.id ? 'set' : 'add', entry: rec});
+      }
+      for (const id of recipeToDelete){ await postToSheet({target:'brew', action:'delete', id}); }
+      for (const rec of recipeToUpsert){
+        await postToSheet({target:'brew', action: rec.id ? 'set' : 'add', entry: rec});
+      }
+      await fetchRecordsFromSheet(false);
+    } else {
+      coffeeCalEntries = coffeeCalEntries.filter(e => !toDelete.includes(e.id));
+      toUpsert.forEach(rec => {
+        if (rec.id){
+          const idx = coffeeCalEntries.findIndex(e => e.id === rec.id);
+          if (idx >= 0) coffeeCalEntries[idx] = {...rec};
+        } else {
+          coffeeCalEntries.push({...rec, id:'local-cc-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)});
+        }
+      });
+      brewRecipes = brewRecipes.filter(r => !recipeToDelete.includes(r.id));
+      recipeToUpsert.forEach(rec => {
+        if (rec.id){
+          const idx = brewRecipes.findIndex(r => r.id === rec.id);
+          if (idx >= 0) brewRecipes[idx] = {...rec};
+        } else {
+          brewRecipes.push({...rec, id:'local-brew-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)});
+        }
+      });
+      renderCoffeeTab();
+    }
+    closeCoffeeModal();
+  } catch(e){
+    console.error(e);
+    msg.textContent = (e && e.message) ? e.message : '저장에 실패했습니다. 다시 시도해주세요.';
+    msg.className = 'form-msg err';
+  } finally {
+    saveBtn.disabled = false; saveBtn.textContent = '저장';
+  }
+}
+document.getElementById('coffeeModalRows').addEventListener('input', (evt) => {
+  const rowDiv = evt.target.closest('.cc-row-wrap');
+  if (!rowDiv) return;
+  const idx = Number(rowDiv.dataset.idx);
+  const row = ccModalRows[idx];
+  if (!row) return;
+  if (evt.target.classList.contains('cc-f-item')) row.item = evt.target.value;
+  else if (evt.target.classList.contains('cc-f-size')) row.size = evt.target.value;
+  else if (evt.target.classList.contains('cc-f-qty')) row.qty = evt.target.value;
+  else if (evt.target.classList.contains('cc-f-batch')) row.batch = evt.target.value;
+  else if (evt.target.classList.contains('cc-f-rweight')) { row.recipe = row.recipe || {}; row.recipe.weight = evt.target.value; }
+  else if (evt.target.classList.contains('cc-f-rwater')) { row.recipe = row.recipe || {}; row.recipe.water = evt.target.value; }
+  else if (evt.target.classList.contains('cc-f-rgrind')) { row.recipe = row.recipe || {}; row.recipe.grind = evt.target.value; }
+  else if (evt.target.classList.contains('cc-f-rice')) { row.recipe = row.recipe || {}; row.recipe.ice = evt.target.value; }
+  else if (evt.target.classList.contains('cc-f-rextrawater')) { row.recipe = row.recipe || {}; row.recipe.extraWater = evt.target.value; }
+  else if (evt.target.classList.contains('cc-f-rnote')) { row.recipe = row.recipe || {}; row.recipe.note = evt.target.value; }
+});
+document.getElementById('coffeeModalRows').addEventListener('click', (evt) => {
+  const rtypeBtn = evt.target.closest('.cc-recipe-type-btn');
+  if (rtypeBtn){
+    const idx = Number(rtypeBtn.closest('.cc-row-wrap').dataset.idx);
+    const row = ccModalRows[idx];
+    if (!row) return;
+    row.recipe = row.recipe || {};
+    row.recipe.type = rtypeBtn.dataset.rtype;
+    renderCoffeeModalRows();
+    return;
+  }
+  const pickBtn = evt.target.closest('.cc-pick-recipe-btn');
+  if (pickBtn){
+    const idx = Number(pickBtn.closest('.cc-row-wrap').dataset.idx);
+    const row = ccModalRows[idx];
+    if (!row) return;
+    openRecipePicker(idx, (row.item||'').trim());
+    return;
+  }
+  const btn = evt.target.closest('.cc-del-btn');
+  if (!btn) return;
+  const idx = Number(btn.closest('.cc-row-wrap').dataset.idx);
+  ccModalRows.splice(idx, 1);
+  renderCoffeeModalRows();
+});
+
+/* ---- 레시피 목록(「브루잉 레시피」 탭과, 입력창의 "레시피 목록에서 선택" 팝업이
+   똑같은 filteredBrewRecipes()/행 렌더링을 재사용합니다) ---- */
+let brewSearchTerm = '';
+let recipePickerRowIdx = null;
+/* "브루잉 레시피" 탭 목록의 정렬 상태. 기본은 날짜 내림차순(최신이 위)이고,
+   원두명/구분 헤더를 클릭하면 그 기준으로 다시 정렬됩니다(다시 누르면 방향 반전).
+   날짜가 기준이 아닐 때도 같은 값끼리는 항상 날짜 내림차순으로 2차 정렬됩니다. */
+let brewSortKey = null; // null(=날짜만) | 'item' | 'type'
+let brewSortDir = 'asc';
+function sortedBrewList(list){
+  const key = brewSortKey, dir = brewSortDir;
+  return list.slice().sort((a, b) => {
+    if (key === 'item'){
+      const c = a.item.localeCompare(b.item, 'ko');
+      if (c !== 0) return dir === 'asc' ? c : -c;
+    } else if (key === 'type'){
+      const ta = a.type === '핫' ? '핫' : '아이스';
+      const tb = b.type === '핫' ? '핫' : '아이스';
+      const c = ta.localeCompare(tb, 'ko');
+      if (c !== 0) return dir === 'asc' ? c : -c;
+    }
+    return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+  });
+}
+function brewTableRowsHtml(list, mode){
+  if (!list.length){
+    return `<table><tbody><tr class="empty-row"><td>${mode==='pick' ? '검색 결과가 없습니다.' : '저장된 레시피가 없습니다.'}</td></tr></tbody></table>`;
+  }
+  const extraCol = mode === 'browse' ? '<th></th>' : '';
+  const sortArrow = (key) => brewSortKey === key ? (brewSortDir === 'asc' ? ' ▲' : ' ▼') : '';
+  const thItem = mode === 'browse'
+    ? `<th class="brew-sort-th" data-sort="item">원두명${sortArrow('item')}</th>`
+    : `<th>원두명</th>`;
+  const thType = mode === 'browse'
+    ? `<th class="brew-sort-th" data-sort="type">구분${sortArrow('type')}</th>`
+    : `<th>구분</th>`;
+  return `<table>
+    <thead><tr><th>날짜</th>${thItem}${thType}<th class="num">중량(g)</th><th class="num">물의 양(ml)</th><th class="num">분쇄도</th><th class="num">얼음량(%)</th><th class="num">추가 물의양(ml)</th><th>비고</th>${extraCol}</tr></thead>
+    <tbody>${list.map(r => {
+      const rtype = r.type === '핫' ? '핫' : '아이스';
+      const noteCell = `<td class="dim memo-cell" ${r.note ? `title="${String(r.note).replace(/"/g,'&quot;')}"` : ''}>${r.note||''}</td>`;
+      const cells = `<td>${r.date}</td><td>${r.item}</td><td>${rtypeLabel(rtype)}</td><td class="num">${r.weight||'-'}</td><td class="num">${r.water||'-'}</td><td class="num">${r.grind||'-'}</td><td class="num">${rtype==='아이스' ? (r.ice||'-') : '-'}</td><td class="num">${rtype==='핫' ? (r.extraWater||'-') : '-'}</td>${noteCell}`;
+      if (mode === 'pick'){
+        return `<tr class="recipe-pick-row" data-id="${r.id}">${cells}</tr>`;
+      }
+      return `<tr>${cells}<td><div class="row-actions"><button type="button" class="row-btn danger" data-action="delete-brew" data-id="${r.id}">삭제</button></div></td></tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+function renderBrewTable(){
+  const wrap = document.getElementById('tblBrewWrap');
+  if (!wrap) return;
+  wrap.innerHTML = brewTableRowsHtml(sortedBrewList(filteredBrewRecipes(brewSearchTerm)), 'browse');
+}
+function renderRecipePickerList(){
+  const wrap = document.getElementById('recipePickerListWrap');
+  if (!wrap) return;
+  const term = document.getElementById('recipePickerSearch').value;
+  wrap.innerHTML = brewTableRowsHtml(filteredBrewRecipes(term), 'pick');
+}
+function openRecipePicker(idx, presetItem){
+  recipePickerRowIdx = idx;
+  document.getElementById('recipePickerSearch').value = presetItem || '';
+  renderRecipePickerList();
+  document.getElementById('recipePickerOverlay').classList.add('open');
+}
+function closeRecipePicker(){
+  document.getElementById('recipePickerOverlay').classList.remove('open');
+  recipePickerRowIdx = null;
+}
+document.getElementById('brewSearchBox').addEventListener('input', (evt) => {
+  brewSearchTerm = evt.target.value;
+  renderBrewTable();
+});
+document.getElementById('tblBrewWrap').addEventListener('click', async (evt) => {
+  const sortTh = evt.target.closest('.brew-sort-th');
+  if (sortTh){
+    const key = sortTh.dataset.sort;
+    brewSortDir = (brewSortKey === key) ? (brewSortDir === 'asc' ? 'desc' : 'asc') : 'asc';
+    brewSortKey = key;
+    renderBrewTable();
+    return;
+  }
+  const btn = evt.target.closest('[data-action="delete-brew"]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const rec = brewRecipes.find(r => r.id === id);
+  if (!rec) return;
+  if (!window.confirm(`다음 레시피를 삭제할까요?\n\n${rec.item} · ${rec.date}\n\n삭제하면 되돌릴 수 없습니다.`)) return;
+  try{
+    if (usingSheetSync){
+      await postToSheet({target:'brew', action:'delete', id});
+      await fetchRecordsFromSheet(false);
+    } else {
+      brewRecipes = brewRecipes.filter(r => r.id !== id);
+      renderBrewTable();
+    }
+  } catch(e){
+    console.error(e);
+    window.alert((e && e.message) ? e.message : '삭제에 실패했습니다. 다시 시도해주세요.');
+  }
+});
+document.getElementById('recipePickerSearch').addEventListener('input', renderRecipePickerList);
+document.getElementById('recipePickerClose').addEventListener('click', closeRecipePicker);
+document.getElementById('recipePickerOverlay').addEventListener('click', (evt) => {
+  if (evt.target.id === 'recipePickerOverlay'){ closeRecipePicker(); return; }
+  const row = evt.target.closest('.recipe-pick-row');
+  if (!row) return;
+  const picked = brewRecipes.find(r => r.id === row.dataset.id);
+  if (picked && recipePickerRowIdx != null && ccModalRows[recipePickerRowIdx]){
+    ccModalRows[recipePickerRowIdx].recipe = {type: picked.type === '핫' ? '핫' : '아이스', weight: picked.weight, water: picked.water, grind: picked.grind, ice: picked.ice, extraWater: picked.extraWater, note: picked.note};
+    document.getElementById('coffeeModalMsg').textContent = `${picked.date}에 저장한 "${picked.item}" 레시피를 불러왔습니다.`;
+    document.getElementById('coffeeModalMsg').className = 'form-msg ok';
+    renderCoffeeModalRows();
+  }
+  closeRecipePicker();
+});
+
+document.getElementById('coffeeAddRowBtn').addEventListener('click', () => {
+  ccModalRows.push({item:'', size:'', qty:1, batch:'', recipeId:null, recipe:{type:'아이스',weight:'',water:'',grind:'',ice:'',extraWater:'',note:''}});
+  renderCoffeeModalRows();
+});
+document.getElementById('coffeeNoServiceCk').addEventListener('change', toggleCoffeeModalRowsVisibility);
+document.getElementById('coffeeModalClose').addEventListener('click', closeCoffeeModal);
+document.getElementById('coffeeModalCancel').addEventListener('click', closeCoffeeModal);
+document.getElementById('coffeeModalOverlay').addEventListener('click', (evt) => { if (evt.target.id === 'coffeeModalOverlay') closeCoffeeModal(); });
+document.getElementById('coffeeModalSave').addEventListener('click', saveCoffeeModal);
+
+/* ---------------- SHEET SYNC (Google Apps Script 웹 앱) ---------------- */
+/* 구글 시트를 데이터 저장소로 쓰는 실시간(폴링) 동기화. claude.ai 로그인 없이
+   누구나 이 링크만 열면 보고/입력할 수 있도록, Claude 전용 db capability 대신
+   사장님이 배포한 Apps Script 웹 앱 URL과 통신합니다. */
+const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyaVZu6Sg4-7HaZUW1Nhh69ibyLlUl1tsRSvR9wEWpcIYGAdcS-4MK9oPZWKz_k3pMj/exec';
+const SYNC_POLL_MS = 9000;
+let usingSheetSync = false;
+let sessionPin = '';
+const syncBadge = document.getElementById('syncBadge');
+const syncBadgeText = document.getElementById('syncBadgeText');
+function setSyncBadge(mode){
+  syncBadge.classList.remove('live','local');
+  if (mode === 'live'){ syncBadge.classList.add('live'); syncBadgeText.textContent = '실시간 동기화 중(구글 시트) · 약 9초마다 갱신'; }
+  else if (mode === 'local'){ syncBadge.classList.add('local'); syncBadgeText.textContent = '이 브라우저에서만 저장됨 (새로고침 시 사라짐)'; }
+  else { syncBadgeText.textContent = '연결 확인 중…'; }
+}
+setSyncBadge(null);
+
+function ensurePin(forceAsk){
+  if (!sessionPin || forceAsk){
+    const input = window.prompt('입력·수정·삭제를 위한 비밀번호(PIN)를 입력하세요');
+    sessionPin = (input || '').trim();
+  }
+  return sessionPin;
+}
+
+async function fetchRecordsFromSheet(isFirstLoad){
+  if (!GAS_WEB_APP_URL){ setSyncBadge('local'); return; }
+  try{
+    const res = await fetch(GAS_WEB_APP_URL, {method:'GET'});
+    const data = await res.json();
+    if (!data || data.ok !== true) throw new Error('bad response');
+    usingSheetSync = true;
+    setSyncBadge('live');
+    records = (data.records || []).map(r => ({...r, date: normDate(r.date), batch: (r.batch==null?'':String(r.batch)), size: (r.size==null?'':String(r.size)), memo: (r.memo==null?'':String(r.memo)), qty: Number(r.qty)||0}));
+    coffeeCalEntries = (data.calEntries || []).map(e => ({
+      ...e,
+      date: normDate(e.date),
+      item: e.item==null ? '' : String(e.item),
+      size: e.size==null ? '' : String(e.size),
+      batch: e.batch==null ? '' : String(e.batch),
+      qty: Number(e.qty) || 1,
+      noService: e.noService === true || e.noService === 'TRUE' || e.noService === 'true' || e.noService === 1,
+    }));
+    brewRecipes = (data.brewRecipes || []).map(r => ({
+      ...r,
+      date: normDate(r.date),
+      item: r.item || '',
+      weight: r.weight==null ? '' : String(r.weight),
+      water: r.water==null ? '' : String(r.water),
+      grind: r.grind==null ? '' : String(r.grind),
+      ice: r.ice==null ? '' : String(r.ice),
+      type: r.type === '핫' ? '핫' : '아이스',
+      extraWater: r.extraWater==null ? '' : String(r.extraWater),
+      note: r.note==null ? '' : String(r.note),
+    }));
+    renderDashboard();
+    renderDetail();
+    renderCoffeeTab();
+    renderBrewTable();
+  } catch(e){
+    console.error('sheet fetch error', e);
+    if (isFirstLoad) setSyncBadge('local');
+    /* 이미 동기화 중이었다면 일시적 오류로 보고 배지는 유지하고 다음 폴링에서 재시도 */
+  }
+}
+
+async function postToSheet(payload){
+  const pin = ensurePin(false);
+  if (!pin){
+    throw {code:'no_pin', message:'비밀번호가 입력되지 않아 저장을 취소했습니다.'};
+  }
+  const res = await fetch(GAS_WEB_APP_URL, {
+    method:'POST',
+    headers: {'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({...payload, pin}),
+  });
+  const data = await res.json();
+  if (!data || data.ok !== true){
+    if (data && data.error === 'invalid_pin'){
+      sessionPin = '';
+      throw {code:'invalid_pin', message:'비밀번호가 올바르지 않습니다. 다시 시도해주세요.'};
+    }
+    throw {code:'save_failed', message:'저장에 실패했습니다. 다시 시도해주세요.'};
+  }
+  return data;
+}
+
+function initDb(){
+  if (!GAS_WEB_APP_URL){ setSyncBadge('local'); return; }
+  fetchRecordsFromSheet(true);
+  setInterval(() => fetchRecordsFromSheet(false), SYNC_POLL_MS);
+}
+
+document.getElementById('recordForm').addEventListener('submit', async (evt) => {
+  evt.preventDefault();
+  formMsg.textContent = '';
+  formMsg.className = 'form-msg';
+
+  const item = fItem.value.trim();
+  const size = detailMaterial === 'bean' ? fSize.value.trim() : '';
+  const batch = fBatch.value.trim();
+  const rawQty = Number(fQty.value);
+  if (!item || !batch || !rawQty || rawQty <= 0){
+    formMsg.textContent = '품목, 날짜, 수량을 확인해주세요.';
+    formMsg.className = 'form-msg err';
+    return;
+  }
+  if (detailMaterial === 'bean' && !size){
+    formMsg.textContent = '규격(그람)을 선택해주세요.';
+    formMsg.className = 'form-msg err';
+    return;
+  }
+  /* 원두 "입고"는 "규격 × 개수"를 총 그람수로 환산해서 저장하고, "사용"은 환산 없이
+     입력한 그람 수를 그대로 저장합니다(규격은 어느 로트에서 차감할지 정하는 용도). */
+  const qty = detailMaterial === 'bean' ? qtyToGrams(size, rawQty, formType) : rawQty;
+  if (detailMaterial === 'bean' && qty <= 0){
+    formMsg.textContent = formType === '사용' ? '사용한 그람 수를 확인해주세요.' : '개수를 확인해주세요.';
+    formMsg.className = 'form-msg err';
+    return;
+  }
+  if (formType === '사용' && !fLoc.value){
+    formMsg.textContent = '사용처를 선택해주세요.';
+    formMsg.className = 'form-msg err';
+    return;
+  }
+
+  const rec = {
+    material: detailMaterial,
+    date: fDate.value || localYMD(new Date()),
+    type: formType,
+    item,
+    code: fCode.value.trim(),
+    size,
+    batch,
+    loc: formType === '사용' ? fLoc.value : '-',
+    qty,
+    memo: fMemo.value.trim(),
+  };
+
+  const isEdit = !!editingId;
+  fSubmit.disabled = true;
+  fSubmit.textContent = isEdit ? '수정 저장 중…' : '저장 중…';
+
+  try{
+    if (isEdit){
+      if (usingSheetSync){
+        await postToSheet({action:'set', record: {...rec, id: editingId}});
+        await fetchRecordsFromSheet(false);
+      } else {
+        const idx = records.findIndex(r => r.id === editingId);
+        if (idx >= 0) records[idx] = {...rec, id: editingId};
+        renderDashboard();
+        renderDetail();
+      }
+      lastNewRecordId = editingId;
+      formMsg.textContent = '수정되었습니다.';
+    } else if (usingSheetSync){
+      const result = await postToSheet({action:'add', record: rec});
+      lastNewRecordId = result.id;
+      await fetchRecordsFromSheet(false);
+      formMsg.textContent = '저장되었습니다.';
+    } else {
+      rec.id = 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+      records.push(rec);
+      lastNewRecordId = rec.id;
+      renderDashboard();
+      renderDetail();
+      formMsg.textContent = '저장되었습니다.';
+    }
+    formMsg.className = 'form-msg ok';
+    resetFormToAdd();
+    fItem.focus();
+  } catch(e){
+    console.error(e);
+    formMsg.textContent = (e && e.message) ? e.message : ((isEdit ? '수정' : '저장') + '에 실패했습니다. 다시 시도해주세요.');
+    formMsg.className = 'form-msg err';
+  } finally {
+    fSubmit.disabled = false;
+    fSubmit.textContent = editingId ? '수정 저장' : '저장';
+  }
+});
+
+/* ---------------- EXCEL EXPORT ---------------- */
+function exportRecordsSheetData(material){
+  const d = deriveMaterialData(material);
+  const withStock = computeRunningStock(d.recs)
+    .slice()
+    .sort((a,b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1)));
+  const dateCol = material === 'bean' ? '제조일자' : '소비기한';
+  const unit = unitOf(material);
+  const header = ['날짜','구분','품목','품목코드','규격', dateCol, '사용처', `수량(${unit})`, `기록후 재고(${unit})`, '메모'];
+  const rows = withStock.map(r => [
+    r.date, r.type, r.item, r.code||'', r.size||'', r.batch,
+    (r.loc && r.loc !== '-') ? r.loc : '',
+    r.qty, r.stockAfter, r.memo||'',
+  ]);
+  return [header, ...rows];
+}
+function exportStockSheetData(material, hideZero){
+  const d = deriveMaterialData(material);
+  const dateCol = material === 'bean' ? '제조일자' : '소비기한';
+  const unit = unitOf(material);
+  const header = ['품목코드','품목','규격', dateCol, `입고량(${unit})`, `사용량(${unit})`, `잔여재고(${unit})`];
+  const rows = d.stock_rows
+    .filter(r => !hideZero || (r.remain||0) > 0)
+    .map(r => [r.code||'', r.item, r.size||'', r.batch, r.in, r.used, r.remain]);
+  return [header, ...rows];
+}
+function exportStockByCodeSheetData(material){
+  const d = deriveMaterialData(material);
+  const unit = unitOf(material);
+  const header = ['품목코드','품목','규격', `총입고량(${unit})`, `총사용량(${unit})`, `총잔여재고(${unit})`];
+  const rows = d.stock_by_code.map(g => [g.code||'', g.item, g.size||'', g.in, g.used, g.remain]);
+  return [header, ...rows];
+}
+function exportItemSummarySheetData(material){
+  const d = deriveMaterialData(material);
+  const unit = unitOf(material);
+  const header = [`품목 (사용량 단위: ${unit})`, '규격', ...LOCS, '합계'];
+  const rows = [...d.items_usage]
+    .sort((a,b) => b.total - a.total)
+    .map(it => [it.name, it.size||'', ...LOCS.map(l => it[l]||0), it.total]);
+  return [header, ...rows];
+}
+function exportLocSummarySheetData(material){
+  const d = deriveMaterialData(material);
+  const unit = unitOf(material);
+  const header = ['사용처', `사용량(${unit})`, '비율(%)'];
+  const rows = d.loc_summary.map(it => [it.loc, it.qty, it.pct]);
+  return [header, ...rows];
+}
+/* 지금 화면에 보이는 목록(검색어·정렬·재고 필터 적용 상태) 그대로 뽑아내는 1장짜리 내보내기 */
+function exportCurrentRecordsView(){
+  const d = deriveMaterialData(detailMaterial);
+  const withStock = computeRunningStock(d.recs);
+  const filtered = withStock.filter(r => !searchTerm || r.item.toLowerCase().includes(searchTerm));
+  const dateCol = detailMaterial === 'bean' ? '제조일자' : '소비기한';
+  const unit = unitOf(detailMaterial);
+  const header = ['날짜','구분','품목','품목코드','규격', dateCol, '사용처', `수량(${unit})`, `기록후 재고(${unit})`, '메모'];
+  const rows = filtered.slice().reverse().map(r => [
+    r.date, r.type, r.item, r.code||'', r.size||'', r.batch,
+    (r.loc && r.loc !== '-') ? r.loc : '',
+    r.qty, r.stockAfter, r.memo||'',
+  ]);
+  return [header, ...rows];
+}
+function exportCurrentStockView(){
+  const d = deriveMaterialData(detailMaterial);
+  let filtered = d.stock_rows.filter(r => !searchTerm || r.item.toLowerCase().includes(searchTerm));
+  if (stockHideZero) filtered = filtered.filter(r => (r.remain||0) > 0);
+  if (stockSortCol){
+    filtered = [...filtered].sort((a,b) => {
+      const cmp = stockSortCompare(a, b, stockSortCol);
+      return stockSortDir === 'asc' ? cmp : -cmp;
+    });
+  }
+  const dateCol = detailMaterial === 'bean' ? '제조일자' : '소비기한';
+  const unit = unitOf(detailMaterial);
+  const header = ['품목코드','품목','규격', dateCol, `입고량(${unit})`, `사용량(${unit})`, `잔여재고(${unit})`];
+  const rows = filtered.map(r => [r.code||'', r.item, r.size||'', r.batch, r.in, r.used, r.remain]);
+  return [header, ...rows];
+}
+/* ---------------- 로트별 정리 (주간 보고용 3시트 엑셀) ----------------
+   원두 전체 기록을 "품목별 입출고 / 규격별 잔여 / 로트별 잔여" 3개 시트로
+   정리해서 다운로드합니다. 로트 = 품목+규격+제조일자.
+   품목이 나열되는 순서는, 지금 기록된 순서(구글 시트에 처음 등록된 순서) 기준으로
+   "이 품목이 맨 처음 나온 순서"를 따르고, 그 안에서는 제조일자가 빠른 로트부터
+   보여줍니다(먼저 써야 할 순서). */
+const LOT_REPORT_SIZE_COLS = ['1kg','500g','200g','100g','custom'];
+function buildLotReportData(){
+  const recs = records.filter(r => r.material === 'bean');
+  const itemOrder = [];
+  const seenItem = new Set();
+  recs.forEach(r => { if (!seenItem.has(r.item)){ seenItem.add(r.item); itemOrder.push(r.item); } });
+  const itemCode = new Map();
+  recs.forEach(r => { if (r.code && !itemCode.has(r.item)) itemCode.set(r.item, r.code); });
+
+  const lotMap = new Map();
+  recs.forEach(r => {
+    const key = r.item + '||' + (r.size||'') + '||' + r.batch;
+    if (!lotMap.has(key)) lotMap.set(key, {item:r.item, size:r.size||'', batch:r.batch, recs:[]});
+    lotMap.get(key).recs.push(r);
+  });
+  lotMap.forEach(lot => {
+    lot.recs.sort((a,b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1)));
+  });
+  const lots = [...lotMap.values()].sort((a,b) => {
+    const ia = itemOrder.indexOf(a.item), ib = itemOrder.indexOf(b.item);
+    if (ia !== ib) return ia - ib;
+    return (a.batch||'').localeCompare(b.batch||'');
+  });
+
+  return {itemOrder, itemCode, lots};
+}
+function batchToDate(batch){
+  /* "26.09.18" 같은 제조일자 문자열을 날짜로 바꿔서 날짜 서식이 적용되게 합니다.
+     new Date(y,m,d)로 만들면 "내 브라우저의 현지 시각 자정"이 되는데, ExcelJS가
+     엑셀 날짜로 바꿀 때는 그 날짜의 UTC 기준 값을 읽습니다. 한국(UTC+9)처럼 UTC보다
+     시간이 빠른 지역에서는 현지 자정이 UTC로는 "전날 오후"가 되어버려서, 다운로드한
+     엑셀에서 날짜가 전부 하루씩 당겨져 보이는 문제가 있었습니다. Date.UTC로 만들면
+     이 날짜의 UTC 값 자체가 의도한 연/월/일이 되어 어느 시간대에서 내려받아도
+     하루가 밀리지 않습니다. */
+  const m = /^(\d{2})\.(\d{2})\.(\d{2})$/.exec(batch||'');
+  if (!m) return null;
+  return new Date(Date.UTC(2000 + Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+function isoToDate(iso){
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso||'');
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+async function downloadLotReport(){
+  const btn = document.getElementById('btnLotReport');
+  const label = btn.innerHTML;
+  try{
+    if (typeof ExcelJS === 'undefined'){
+      window.alert('엑셀 작성 기능(ExcelJS)을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침 후 다시 시도해주세요.');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = '정리 중…';
+
+    const {itemOrder, itemCode, lots} = buildLotReportData();
+    const NUMFMT = '#,##0;-#,##0;-';
+    const DATEFMT = 'yyyy-mm-dd';
+    const HEADER_FILL = {type:'pattern', pattern:'solid', fgColor:{argb:'FF305496'}};
+    const HEADER_FONT = {bold:true, color:{argb:'FFFFFFFF'}, size:10};
+    const THIN = {style:'thin', color:{argb:'FFBFBFBF'}};
+    const THIN_BORDER = {top:THIN, bottom:THIN, left:THIN, right:THIN};
+    function styleHeaderRow(row){
+      row.eachCell(cell => {
+        cell.fill = HEADER_FILL;
+        cell.font = HEADER_FONT;
+        cell.alignment = {horizontal:'center', vertical:'middle'};
+        cell.border = THIN_BORDER;
+      });
+    }
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = '직원용 원두 사용량 관리';
+    wb.created = new Date();
+
+    /* ---- 시트1: 품목별 입출고 ---- */
+    const ws1 = wb.addWorksheet('품목별 입출고');
+    ws1.getCell('A1').value = '원두 품목별 입출고 내역 (품목별 · 제조일자 빠른 순)';
+    ws1.getCell('A1').font = {bold:true, size:13};
+    ws1.getCell('A2').value = '※ 로트 = 품목 + 규격 + 제조일자. "로트 잔여(g)"는 같은 로트 안에서 위에서부터 누적한 입고−출고입니다.';
+    const header1 = ['품목','품목코드','규격','제조일자','날짜','구분','사용처','입고(g)','출고(g)','로트 잔여(g)','메모'];
+    ws1.getRow(4).values = header1;
+    styleHeaderRow(ws1.getRow(4));
+    ws1.columns = [
+      {width:34},{width:11},{width:8},{width:12},{width:12},{width:7},{width:12},{width:10},{width:10},{width:12},{width:24},
+    ];
+
+    let r1 = 5;
+    lots.forEach(lot => {
+      let running = 0;
+      lot.recs.forEach(rec => {
+        const isIn = rec.type === '입고';
+        running += isIn ? rec.qty : -rec.qty;
+        const row = ws1.getRow(r1);
+        row.getCell(1).value = lot.item;
+        row.getCell(2).value = rec.code || '';
+        row.getCell(3).value = lot.size;
+        row.getCell(4).value = batchToDate(lot.batch);
+        row.getCell(4).numFmt = DATEFMT;
+        row.getCell(5).value = isoToDate(rec.date);
+        row.getCell(5).numFmt = DATEFMT;
+        row.getCell(6).value = isIn ? '입고' : '출고';
+        row.getCell(6).fill = {type:'pattern', pattern:'solid', fgColor:{argb: isIn ? 'FFE2EFDA' : 'FFFCE4D6'}};
+        row.getCell(7).value = isIn ? '' : (rec.loc && rec.loc !== '-' ? rec.loc : '');
+        if (isIn) row.getCell(8).value = rec.qty; else row.getCell(9).value = rec.qty;
+        row.getCell(8).numFmt = NUMFMT;
+        row.getCell(9).numFmt = NUMFMT;
+        row.getCell(10).value = running;
+        row.getCell(10).numFmt = NUMFMT;
+        row.getCell(10).font = {bold:true};
+        row.getCell(11).value = rec.memo || '';
+        row.eachCell({includeEmpty:true}, cell => { cell.border = THIN_BORDER; });
+        r1++;
+      });
+    });
+    const lastRow1 = r1 - 1;
+    ws1.autoFilter = {from:'A4', to:`K${lastRow1}`};
+    ws1.views = [{state:'frozen', ySplit:4}];
+
+    /* ---- 시트2: 규격별 잔여 ---- */
+    const ws2 = wb.addWorksheet('규격별 잔여');
+    ws2.getCell('A1').value = '품목 × 규격별 잔여 수량 (g)';
+    ws2.getCell('A1').font = {bold:true, size:13};
+    ws2.getCell('A2').value = '잔여 = 입고 합계 − 출고 합계 (품목별 입출고 시트 기준으로 자동 계산)';
+    const header2 = ['품목','품목코드', ...LOT_REPORT_SIZE_COLS, '합계'];
+    ws2.getRow(4).values = header2;
+    styleHeaderRow(ws2.getRow(4));
+    ws2.columns = [{width:34},{width:11},{width:9},{width:9},{width:9},{width:9},{width:9},{width:11}];
+
+    const grandTotal = LOT_REPORT_SIZE_COLS.map(() => 0);
+    const customNotes = [];
+    let r2 = 5;
+    itemOrder.forEach(item => {
+      const itemRecs = records.filter(r => r.material === 'bean' && r.item === item);
+      const cols = LOT_REPORT_SIZE_COLS.map(sz => {
+        let total = 0;
+        itemRecs.forEach(r => { if ((r.size||'') === sz) total += (r.type === '입고' ? r.qty : -r.qty); });
+        return total;
+      });
+      cols.forEach((v,i) => { grandTotal[i] += v; });
+      const sum = cols.reduce((a,b)=>a+b, 0);
+      const row = ws2.getRow(r2);
+      row.getCell(1).value = item;
+      row.getCell(2).value = itemCode.get(item) || '';
+      cols.forEach((v,i) => { row.getCell(3+i).value = v; row.getCell(3+i).numFmt = NUMFMT; });
+      row.getCell(3+cols.length).value = sum;
+      row.getCell(3+cols.length).numFmt = NUMFMT;
+      row.getCell(3+cols.length).font = {bold:true};
+      row.eachCell({includeEmpty:true}, cell => { cell.border = THIN_BORDER; });
+      const customTotal = cols[LOT_REPORT_SIZE_COLS.indexOf('custom')];
+      if (customTotal > 0) customNotes.push(`${item} ${fmt(customTotal)}g`);
+      r2++;
+    });
+    const totalRow = ws2.getRow(r2);
+    totalRow.getCell(1).value = '합계';
+    totalRow.getCell(1).font = {bold:true};
+    grandTotal.forEach((v,i) => { totalRow.getCell(3+i).value = v; totalRow.getCell(3+i).numFmt = NUMFMT; totalRow.getCell(3+i).font = {bold:true}; });
+    totalRow.getCell(3+grandTotal.length).value = grandTotal.reduce((a,b)=>a+b,0);
+    totalRow.getCell(3+grandTotal.length).numFmt = NUMFMT;
+    totalRow.getCell(3+grandTotal.length).font = {bold:true};
+    totalRow.eachCell({includeEmpty:true}, cell => { cell.border = {top:{style:'double',color:{argb:'FF305496'}}}; });
+    if (customNotes.length){
+      ws2.getCell(`A${r2+2}`).value = `※ custom 규격: ${customNotes.join(', ')}`;
+    }
+    ws2.views = [{state:'frozen', xSplit:2, ySplit:4}];
+
+    /* ---- 시트3: 로트별 잔여 ---- */
+    const ws3 = wb.addWorksheet('로트별 잔여');
+    ws3.getCell('A1').value = '로트별 잔여 — 제조일자 빠른 순 (먼저 써야 할 순서)';
+    ws3.getCell('A1').font = {bold:true, size:13};
+    ws3.getCell('A2').value = '잔여 0인 로트는 회색 글씨로 표시됩니다.';
+    const header3 = ['품목','규격','제조일자','입고(g)','출고(g)','잔여(g)','최근 입출고일'];
+    ws3.getRow(4).values = header3;
+    styleHeaderRow(ws3.getRow(4));
+    ws3.columns = [{width:34},{width:8},{width:12},{width:10},{width:10},{width:10},{width:13}];
+
+    let r3 = 5;
+    lots.forEach(lot => {
+      const inSum = lot.recs.filter(r=>r.type==='입고').reduce((a,r)=>a+r.qty,0);
+      const outSum = lot.recs.filter(r=>r.type==='사용').reduce((a,r)=>a+r.qty,0);
+      const remain = inSum - outSum;
+      const lastDate = lot.recs.reduce((m,r)=> (r.date > m ? r.date : m), lot.recs[0].date);
+      const row = ws3.getRow(r3);
+      row.getCell(1).value = lot.item;
+      row.getCell(2).value = lot.size;
+      row.getCell(3).value = batchToDate(lot.batch);
+      row.getCell(3).numFmt = DATEFMT;
+      row.getCell(4).value = inSum; row.getCell(4).numFmt = NUMFMT;
+      row.getCell(5).value = outSum; row.getCell(5).numFmt = NUMFMT;
+      row.getCell(6).value = remain; row.getCell(6).numFmt = NUMFMT;
+      row.getCell(7).value = isoToDate(lastDate);
+      row.getCell(7).numFmt = DATEFMT;
+      row.eachCell({includeEmpty:true}, cell => {
+        cell.border = THIN_BORDER;
+        if (remain <= 0) cell.font = {color:{argb:'FF999999'}};
+      });
+      r3++;
+    });
+    const lastRow3 = r3 - 1;
+    ws3.autoFilter = {from:'A4', to:`G${lastRow3}`};
+    ws3.views = [{state:'frozen', ySplit:4}];
+
+    /* ---- 시트4: 오늘의 커피 (다운로드일로부터 4주) ----
+       "오늘의 커피" 탭 화면과 똑같은 coffeeCalEntries/coffeeEntriesFor()를 그대로
+       써서, 다운로드한 날이 포함된 주의 월요일부터 4주를 그립니다. 이미 지난 날짜는
+       글자를 회색으로 흐리게, 입력이 없는 칸은 빈 칸으로 둡니다. */
+    const ws4 = wb.addWorksheet('오늘의 커피');
+    ws4.getCell('A1').value = '오늘의 커피 캘린더 — 다운로드일부터 4주';
+    ws4.getCell('A1').font = {bold:true, size:13};
+    ws4.getCell('A2').value = '이미 지난 날짜는 회색 글씨로, 입력이 없는 칸은 빈 칸으로 표시됩니다.';
+    ws4.columns = [{width:14}, {width:20},{width:20},{width:20},{width:20},{width:20},{width:20},{width:20}];
+
+    const calTodayStr = localYMD(new Date());
+    const calStart = mondayOf(new Date());
+    const GRAY_FONT = {color:{argb:'FF999999'}};
+    const SAT_FONT = {bold:true, color:{argb:'FF2A78D6'}};
+    const SUN_FONT = {bold:true, color:{argb:'FFC0392B'}};
+    const HOLIDAY_FONT = {bold:true, color:{argb:'FFC0392B'}};
+    const WEEK_HEADER_FILL = {type:'pattern', pattern:'solid', fgColor:{argb:'FFF2F2F2'}};
+
+    let r4 = 4;
+    const headRow4 = ws4.getRow(r4);
+    headRow4.getCell(1).value = '';
+    CC_WEEKDAYS.forEach((w,i) => { headRow4.getCell(2+i).value = w; });
+    styleHeaderRow(headRow4);
+    r4++;
+
+    for (let w = 0; w < CC_WEEKS_SHOWN; w++){
+      const weekStart = addDays(calStart, w*7);
+      const days = Array.from({length:7}, (_,i) => addDays(weekStart, i));
+
+      const dateRow = ws4.getRow(r4);
+      dateRow.getCell(1).value = '';
+      days.forEach((d,i) => {
+        const dStr = localYMD(d);
+        const cell = dateRow.getCell(2+i);
+        cell.value = d;
+        cell.numFmt = 'm/d';
+        cell.alignment = {horizontal:'center'};
+        if (dStr < calTodayStr) cell.font = {bold:true, color:GRAY_FONT.color};
+        else if (KR_HOLIDAYS[dStr]) cell.font = HOLIDAY_FONT;
+        else if (i === 5) cell.font = SAT_FONT;
+        else if (i === 6) cell.font = SUN_FONT;
+        else cell.font = {bold:true};
+      });
+      dateRow.eachCell({includeEmpty:true}, cell => { cell.border = THIN_BORDER; cell.fill = WEEK_HEADER_FILL; });
+      r4++;
+
+      const canteenRow = ws4.getRow(r4);
+      canteenRow.getCell(1).value = '직원식당';
+      canteenRow.getCell(1).font = {bold:true};
+      canteenRow.getCell(1).alignment = {horizontal:'center', vertical:'middle'};
+      days.forEach((d,i) => {
+        const dStr = localYMD(d);
+        const entries = coffeeEntriesFor(dStr, 'canteen');
+        const cell = canteenRow.getCell(2+i);
+        let text = '';
+        if (entries.some(e => e.noService)) text = '제공없음';
+        else if (entries.length){
+          text = entries.map(e => {
+            const sizeTxt = e.size ? ` ${e.size}` : '';
+            const qtyTxt = (Number(e.qty) > 1) ? ` ×${e.qty}` : '';
+            const batchTxt = e.batch ? ` (제조일자 ${e.batch})` : '';
+            return `${e.item}${sizeTxt}${qtyTxt}${batchTxt}`;
+          }).join('\n');
+        }
+        cell.value = text;
+        cell.alignment = {wrapText:true, vertical:'middle', horizontal:'center'};
+        if (dStr < calTodayStr) cell.font = GRAY_FONT;
+      });
+      canteenRow.eachCell({includeEmpty:true}, cell => { cell.border = THIN_BORDER; });
+      canteenRow.height = 39;
+      r4++;
+
+      const prodRow = ws4.getRow(r4);
+      prodRow.getCell(1).value = '생산부 휴게실';
+      prodRow.getCell(1).font = {bold:true};
+      prodRow.getCell(1).alignment = {horizontal:'center', vertical:'middle'};
+      days.forEach((d,i) => {
+        const dStr = localYMD(d);
+        const entries = coffeeEntriesFor(dStr, 'production');
+        const cell = prodRow.getCell(2+i);
+        let text = '';
+        if (entries.some(e => e.noService)) text = '제공없음';
+        else if (entries.length) text = entries.map(e => e.item).join('\n');
+        cell.value = text;
+        cell.alignment = {wrapText:true, vertical:'middle', horizontal:'center'};
+        if (dStr < calTodayStr) cell.font = GRAY_FONT;
+      });
+      prodRow.eachCell({includeEmpty:true}, cell => { cell.border = THIN_BORDER; });
+      prodRow.height = 26;
+      r4++;
+    }
+    ws4.views = [{state:'frozen', xSplit:1, ySplit:4}];
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const today = localYMD(new Date());
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `원두_로트별정리_${today}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch(e){
+    console.error(e);
+    window.alert('로트별 정리 파일을 만드는 중 오류가 발생했습니다. 다시 시도해주세요.');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = label;
+  }
+}
+document.getElementById('btnLotReport').addEventListener('click', downloadLotReport);
+
+async function downloadCurrentView(){
+  const btn = document.getElementById('btnExportView');
+  try{
+    if (typeof XLSX === 'undefined'){
+      window.alert('엑셀 라이브러리를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+      return;
+    }
+    if (activeSubtab === 'summary') return; /* 요약 화면에서는 버튼이 숨겨져 있음 */
+    const matLabel = detailMaterial === 'bean' ? '원두' : '2차가공품';
+    let aoa, sheetLabel;
+    if (activeSubtab === 'stock'){
+      aoa = exportCurrentStockView();
+      sheetLabel = stockHideZero ? '잔여재고(재고있음)' : '잔여재고(전체)';
+    } else {
+      aoa = exportCurrentRecordsView();
+      sheetLabel = '입출고기록';
+    }
+    if (aoa.length <= 1){
+      window.alert('다운로드할 데이터가 없습니다. 검색어나 필터를 확인해주세요.');
+      return;
+    }
+    let downloadsApi = null;
+    if (window.claude && typeof window.claude.use === 'function'){
+      try { downloadsApi = await window.claude.use('downloads'); } catch(e){ downloadsApi = null; }
+    }
+    btn.disabled = true;
+    const wb = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet(aoa);
+    sheet['!cols'] = autoFitCols(aoa);
+    XLSX.utils.book_append_sheet(wb, sheet, `${matLabel}_${sheetLabel}`.slice(0,31));
+    const today = localYMD(new Date()).replace(/-/g,'');
+    const searchSuffix = searchTerm ? `_검색(${searchTerm})` : '';
+    const filename = `${matLabel}_${sheetLabel}${searchSuffix}_${today}.xlsx`;
+    const wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+    const blob = new Blob([wbout], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    if (downloadsApi){
+      await downloadsApi.save({filename, data: blob});
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+  } catch(e){
+    if (e && e.code === 'declined'){
+      /* 사용자가 저장을 취소함 — 별도 안내 없음 */
+    } else if (e && e.code){
+      console.error('download error', e);
+      window.alert('다운로드에 실패했습니다: ' + (e.message || e.code));
+    } else {
+      console.error(e);
+      window.alert('엑셀 파일을 만드는 중 오류가 발생했습니다. 다시 시도해주세요.');
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function autoFitCols(aoa){
+  const widths = [];
+  aoa.forEach(row => {
+    row.forEach((cell, i) => {
+      const len = String(cell==null?'':cell).length;
+      widths[i] = Math.max(widths[i]||8, Math.min(len+2, 40));
+    });
+  });
+  return widths.map(w => ({wch:w}));
+}
+async function downloadExcel(){
+  const btn = document.getElementById('btnExportExcel');
+  try{
+    if (typeof XLSX === 'undefined'){
+      window.alert('엑셀 라이브러리를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+      return;
+    }
+    let downloadsApi = null;
+    if (window.claude && typeof window.claude.use === 'function'){
+      try { downloadsApi = await window.claude.use('downloads'); } catch(e){ downloadsApi = null; }
+    }
+    btn.disabled = true;
+    const wb = XLSX.utils.book_new();
+    const materials = [['bean','원두'], ['capsule','2차가공품']];
+    materials.forEach(([mat, label]) => {
+      const recAoa = exportRecordsSheetData(mat);
+      const recSheet = XLSX.utils.aoa_to_sheet(recAoa);
+      recSheet['!cols'] = autoFitCols(recAoa);
+      XLSX.utils.book_append_sheet(wb, recSheet, `${label}_입출고기록`);
+
+      const stockAoaAll = exportStockSheetData(mat, false);
+      const stockSheetAll = XLSX.utils.aoa_to_sheet(stockAoaAll);
+      stockSheetAll['!cols'] = autoFitCols(stockAoaAll);
+      XLSX.utils.book_append_sheet(wb, stockSheetAll, `${label}_잔여재고(전체)`);
+
+      const stockAoaInStock = exportStockSheetData(mat, true);
+      const stockSheetInStock = XLSX.utils.aoa_to_sheet(stockAoaInStock);
+      stockSheetInStock['!cols'] = autoFitCols(stockAoaInStock);
+      XLSX.utils.book_append_sheet(wb, stockSheetInStock, `${label}_잔여재고(재고있음)`);
+
+      const codeAoa = exportStockByCodeSheetData(mat);
+      const codeSheet = XLSX.utils.aoa_to_sheet(codeAoa);
+      codeSheet['!cols'] = autoFitCols(codeAoa);
+      XLSX.utils.book_append_sheet(wb, codeSheet, `${label}_품목코드별재고`);
+
+      const itemAoa = exportItemSummarySheetData(mat);
+      const itemSheet = XLSX.utils.aoa_to_sheet(itemAoa);
+      itemSheet['!cols'] = autoFitCols(itemAoa);
+      XLSX.utils.book_append_sheet(wb, itemSheet, `${label}_품목별사용량`);
+
+      const locAoa = exportLocSummarySheetData(mat);
+      const locSheet = XLSX.utils.aoa_to_sheet(locAoa);
+      locSheet['!cols'] = autoFitCols(locAoa);
+      XLSX.utils.book_append_sheet(wb, locSheet, `${label}_사용처별사용량`);
+    });
+    const today = localYMD(new Date()).replace(/-/g,'');
+    const filename = `원두_2차가공품_재고관리_${today}.xlsx`;
+    const wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+    const blob = new Blob([wbout], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    if (downloadsApi){
+      /* claude.ai 아티팩트 화면: 플랫폼의 저장 확인창을 통해 전달 */
+      await downloadsApi.save({filename, data: blob});
+    } else {
+      /* 독립 실행 HTML 파일(claude.ai 밖)로 열린 경우: 브라우저 기본 다운로드 사용 */
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+  } catch(e){
+    if (e && e.code === 'declined'){
+      /* 사용자가 저장을 취소함 — 별도 안내 없음 */
+    } else if (e && e.code){
+      console.error('download error', e);
+      window.alert('다운로드에 실패했습니다: ' + (e.message || e.code));
+    } else {
+      console.error(e);
+      window.alert('엑셀 파일을 만드는 중 오류가 발생했습니다. 다시 시도해주세요.');
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById('btnExportExcel').addEventListener('click', downloadExcel);
+document.getElementById('btnExportView').addEventListener('click', downloadCurrentView);
+
+
+/* ---------------- EXCEL IMPORT (엑셀 → 구글 시트) ---------------- */
+/* 「엑셀 다운로드」로 받은 파일의 입출고기록 시트를 읽어, 구글 시트에 아직 없는
+   기록만 골라 하나씩 추가합니다. 같은 기록(날짜·구분·품목·제조일자·사용처·수량이
+   모두 같은 것)은 이미 있는 개수만큼 건너뛰므로 여러 번 올려도 중복되지 않습니다. */
+function cellToYMD(v){
+  if (v instanceof Date) return localYMD(v);
+  if (typeof v === 'number' && v > 20000 && v < 80000){
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
+  }
+  return normDate(v);
+}
+function recKey(r){
+  return [r.material, r.date, r.type, String(r.item||'').trim(), String(r.size||'').trim(), String(r.batch||'').trim(),
+          (r.loc && r.loc !== '-') ? String(r.loc).trim() : '-', Number(r.qty)||0].join('|');
+}
+function parseImportWorkbook(wb){
+  const out = [];
+  const plan = [['bean','원두_입출고기록'], ['capsule','2차가공품_입출고기록']];
+  plan.forEach(([material, name]) => {
+    const ws = wb.Sheets[name];
+    if (!ws) return;
+    const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:''});
+    rows.slice(1).forEach(row => {
+      /* [날짜,구분,품목,품목코드,규격,제조일자,사용처,수량, 기록후재고(건너뜀), 메모] 순서.
+         재고는 다시 계산되는 값이라 가져오지 않고, 메모는 마지막 칸에서 읽습니다. */
+      const [date, type, item, code, size, batch, loc, qty, , memo] = row;
+      if (!item || (type !== '입고' && type !== '사용')) return;
+      out.push({
+        material, date: cellToYMD(date), type, item: String(item).trim(),
+        code: String(code||'').trim(), size: String(size||'').trim(), batch: String(batch||'').trim(),
+        loc: type === '사용' ? (String(loc||'').trim() || '-') : '-',
+        qty: Number(qty)||0,
+        memo: String(memo||'').trim(),
+      });
+    });
+  });
+  return out;
+}
+const btnImport = document.getElementById('btnImport');
+const importFile = document.getElementById('importFile');
+btnImport.addEventListener('click', () => {
+  if (!usingSheetSync){
+    window.alert('구글 시트에 연결된 상태에서만 가져올 수 있습니다. 잠시 후 다시 시도해주세요.');
+    return;
+  }
+  importFile.value = '';
+  importFile.click();
+});
+importFile.addEventListener('change', async () => {
+  const file = importFile.files && importFile.files[0];
+  if (!file) return;
+  const label = btnImport.innerHTML;
+  try{
+    if (typeof XLSX === 'undefined'){ window.alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; }
+    const wb = XLSX.read(await file.arrayBuffer(), {type:'array', cellDates:true});
+    const incoming = parseImportWorkbook(wb);
+    if (!incoming.length){
+      window.alert('파일에서 입출고 기록을 찾지 못했습니다.\n이 페이지의 「엑셀 다운로드」로 받은 파일인지 확인해주세요.');
+      return;
+    }
+    await fetchRecordsFromSheet(false);
+    const have = new Map();
+    records.forEach(r => { const k = recKey(r); have.set(k, (have.get(k)||0) + 1); });
+    const toAdd = [];
+    incoming.forEach(r => {
+      const k = recKey(r);
+      const n = have.get(k) || 0;
+      if (n > 0) have.set(k, n - 1); else toAdd.push(r);
+    });
+    if (!toAdd.length){
+      window.alert(`파일의 기록 ${incoming.length}건이 모두 이미 구글 시트에 있습니다. 추가할 내용이 없어요.`);
+      return;
+    }
+    const nb = toAdd.filter(r=>r.material==='bean').length, nc = toAdd.length - nb;
+    if (!window.confirm(`파일 기록 ${incoming.length}건 중 구글 시트에 없는 ${toAdd.length}건을 추가할까요?\n(원두 ${nb}건 · 2차가공품 ${nc}건)\n\n추가 중에는 창을 닫지 마세요.`)) return;
+    if (!ensurePin(false)) return;
+    btnImport.disabled = true;
+    let done = 0;
+    for (const r of toAdd){
+      btnImport.textContent = `가져오는 중… ${done}/${toAdd.length}`;
+      await postToSheet({action:'add', record: r});
+      done++;
+    }
+    await fetchRecordsFromSheet(false);
+    window.alert(`${done}건을 추가했습니다.`);
+  } catch(e){
+    console.error(e);
+    window.alert('가져오기 중 오류가 발생했습니다: ' + ((e && e.message) || '알 수 없는 오류') + '\n\n다시 올리면 이미 들어간 기록은 건너뛰고 나머지만 추가합니다.');
+    fetchRecordsFromSheet(false);
+  } finally {
+    btnImport.disabled = false;
+    btnImport.innerHTML = label;
+  }
+});
+
+/* ---------------- 탭/화면 이동을 브라우저 히스토리에 기록 ----------------
+   예전에는 탭·서브탭·품목 버튼을 눌러도 브라우저 히스토리가 전혀 쌓이지 않아서,
+   뒤로가기를 한 번만 눌러도 이 페이지 자체를 벗어나 버렸습니다(뒤로가기 =
+   "이 사이트 들어오기 전 화면"). 버튼을 누를 때마다 history.pushState로 그
+   화면 상태를 기록해두고, 뒤로가기(popstate)가 오면 브라우저를 떠나는 대신
+   그 기록된 화면으로 앱 안에서 돌아가도록 합니다. */
+function currentNavState(){
+  return {
+    tab: document.querySelector('.tab-btn.active')?.dataset.tab || 'dashboard',
+    subtab: activeSubtab,
+    detailMaterial,
+    dashMaterial,
+  };
+}
+function navStatesEqual(a, b){
+  return a.tab === b.tab && a.subtab === b.subtab
+    && a.detailMaterial === b.detailMaterial && a.dashMaterial === b.dashMaterial;
+}
+function applyNavState(state){
+  detailMaterial = state.detailMaterial;
+  dashMaterial = state.dashMaterial;
+  activeSubtab = state.subtab;
+  /* 수정 중이던 폼이 있으면, 다른 화면으로 넘어갈 때(버튼 클릭이든 뒤로가기든)
+     수정을 취소하고 "새 기록 추가" 상태로 되돌립니다. */
+  if (editingId) resetFormToAdd();
+
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+  document.querySelectorAll('.tabpanel').forEach(p => p.classList.toggle('active', p.id === 'tab-'+state.tab));
+
+  document.querySelectorAll('.subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.subtab === state.subtab));
+  document.querySelectorAll('.detail-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === state.subtab));
+  const searchBox = document.getElementById('searchBox');
+  searchBox.style.display = state.subtab === 'summary' ? 'none' : '';
+  document.getElementById('btnExportView').style.display = state.subtab === 'summary' ? 'none' : '';
+  document.getElementById('btnImport').style.display = state.subtab === 'summary' ? 'none' : '';
+
+  document.querySelectorAll('.segmented[data-group="material2"] .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.material === state.detailMaterial));
+  document.querySelectorAll('.segmented[data-group="material"] .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.material === state.dashMaterial));
+
+  renderDashboard();
+  renderDetail({refreshForm:true});
+  renderCoffeeTab();
+  renderBrewTable();
+  fitTableWraps(true);
+}
+function navigateTo(partial){
+  const prev = currentNavState();
+  const next = {...prev, ...partial};
+  if (navStatesEqual(prev, next)) return; // 이미 같은 화면이면(예: 활성 탭을 다시 클릭) 히스토리를 쌓지 않습니다.
+  applyNavState(next);
+  history.pushState(next, '');
+}
+window.addEventListener('popstate', (evt) => {
+  applyNavState(evt.state || currentNavState());
+});
+
+/* ---------------- WIRING ---------------- */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => navigateTo({tab: btn.dataset.tab}));
+});
+
+document.querySelectorAll('.subtab-btn').forEach(btn => {
+  btn.addEventListener('click', () => navigateTo({subtab: btn.dataset.subtab}));
+});
+
+document.querySelectorAll('.segmented[data-group="material2"] .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => navigateTo({detailMaterial: btn.dataset.material}));
+});
+
+document.querySelectorAll('.segmented[data-group="material"] .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => navigateTo({dashMaterial: btn.dataset.material}));
+});
+
+document.getElementById('searchBox').addEventListener('input', (e) => {
+  searchTerm = e.target.value.trim().toLowerCase();
+  renderRecordsTable();
+  renderStockTable();
+});
+
+document.getElementById('stockHideZero').addEventListener('change', (e) => {
+  stockHideZero = e.target.checked;
+  renderStockTable();
+  fitTableWraps();
+});
+
+document.getElementById('tblStock').addEventListener('click', (evt) => {
+  const th = evt.target.closest('th.sortable');
+  if (!th) return;
+  const col = th.dataset.sort;
+  if (stockSortCol === col){
+    stockSortDir = stockSortDir === 'asc' ? 'desc' : stockSortDir === 'desc' ? null : 'asc';
+    if (stockSortDir === null) stockSortCol = null;
+  } else {
+    stockSortCol = col;
+    stockSortDir = 'asc';
+  }
+  renderStockTable();
+});
+
+renderDashboard();
+renderDetail({refreshForm:true});
+renderCoffeeTab();
+renderBrewTable();
+initDb();
+/* 맨 처음 불러온 화면을 히스토리의 기준점으로 남겨둡니다. 이게 있어야
+   탭을 몇 번 옮겨 다니다가 뒤로가기를 계속 눌렀을 때 결국 이 최초 화면으로
+   돌아오고, 그 다음에야(한 번 더 누르면) 비로소 사이트를 벗어나게 됩니다. */
+history.replaceState(currentNavState(), '');
+</script>
+
+
+</body>
+</html>
