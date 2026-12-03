@@ -338,6 +338,8 @@ tbody tr.new-row td{animation:flashNew 1.6s ease-out;}
   background:transparent; border:1px solid var(--border); color:var(--ink-2); font:inherit; font-weight:700; font-size:13px;
 }
 .btn-ghost:hover{background:var(--surface-2);}
+.btn-ghost.danger{color:#c0392b; border-color:#c0392b;}
+.btn-ghost.danger:hover{background:rgba(192,57,57,.08);}
 .form-card.editing{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow);}
 .form-msg{font-size:12.5px; font-weight:700; min-height:16px;}
 .form-msg.ok{color:var(--good);}
@@ -680,6 +682,7 @@ tr.recipe-pick-row:hover td{background:var(--surface-2);}
     <div class="form-actions">
       <button type="button" class="btn-primary" id="coffeeModalSave">저장</button>
       <button type="button" class="btn-ghost" id="coffeeModalCancel">취소</button>
+      <button type="button" class="btn-ghost danger" id="coffeeModalDeleteAll" style="display:none;">이 날짜 전체 삭제</button>
       <span class="form-msg" id="coffeeModalMsg"></span>
     </div>
   </div>
@@ -1962,6 +1965,8 @@ function openCoffeeModal(dateStr, loc){
   if (!existingNoService && ccModalRows.length === 0) ccModalRows.push({item:'', size:'', qty:1, batch:'', recipeId:null, recordId:null, recipe:{type:'아이스',weight:'',water:'',grind:'',ice:'',extraWater:'',note:''}});
   document.getElementById('coffeeNoServiceWrap').style.display = loc === 'canteen' ? '' : 'none';
   document.getElementById('coffeeNoServiceCk').checked = existingNoService;
+  /* 이미 저장된 내용이 있을 때만 "전체 삭제" 버튼을 보여줍니다(빈 날짜에는 지울 게 없으니까요). */
+  document.getElementById('coffeeModalDeleteAll').style.display = entries.length ? '' : 'none';
   document.getElementById('coffeeModalMsg').textContent = '';
   document.getElementById('coffeeModalMsg').className = 'form-msg';
   renderCoffeeModalRows();
@@ -1971,6 +1976,21 @@ function openCoffeeModal(dateStr, loc){
 function closeCoffeeModal(){
   document.getElementById('coffeeModalOverlay').classList.remove('open');
 }
+/* 이 날짜·칸에 입력된 내용을 전부 지웁니다. "이 날은 제공 안 함"으로 표시하는 게
+   아니라 애초에 아무것도 입력 안 한 상태(빈 칸)로 되돌리는 것이라, 연결된 배치브루
+   레시피와 자동 생성된 재고 차감 기록도 saveCoffeeModal()의 기존 삭제 로직을 그대로
+   타면서 함께 깔끔하게 지워집니다. */
+async function deleteAllCoffeeEntries(){
+  const original = coffeeEntriesFor(ccModalDate, ccModalLoc);
+  if (!original.length) return;
+  const locLabel = ccModalLoc === 'canteen' ? '직원식당' : '생산부 휴게실';
+  const ok = window.confirm(`${ccModalDate} · ${locLabel}에 입력된 내용을 전부 삭제할까요?\n\n연결된 배치브루 레시피와 자동 생성된 재고 차감 기록도 함께 삭제됩니다.\n삭제하면 되돌릴 수 없습니다.`);
+  if (!ok) return;
+  document.getElementById('coffeeNoServiceCk').checked = false;
+  ccModalRows.forEach(row => { row.item = ''; });
+  await saveCoffeeModal();
+}
+document.getElementById('coffeeModalDeleteAll').addEventListener('click', deleteAllCoffeeEntries);
 async function saveCoffeeModal(){
   const msg = document.getElementById('coffeeModalMsg');
   msg.textContent=''; msg.className='form-msg';
