@@ -398,6 +398,14 @@ tr.cc-row-canteen td.cc-cell{min-height:78px; padding:9px 7px;}
 .cc-noservice{color:var(--ink-muted); font-style:italic; font-size:11.5px;}
 
 /* ---- 모달 ---- */
+/* 앱 전체를 가리는 로그인 게이트. 로그인 전까지는 대시보드/재고 등 어떤 내용도 안 보이고,
+   로그인에 성공하면 숨겨지면서 이미 뒤에서 렌더링돼 있던 화면이 그대로 드러납니다. */
+.app-gate{position:fixed; inset:0; z-index:500; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:16px;}
+.app-gate.hidden{display:none;}
+.app-gate .modal-card{text-align:center;}
+.app-gate .modal-card h2{margin:0 0 4px; font-size:18px; font-weight:800;}
+.app-gate .modal-card .app-gate-sub{margin:0 0 18px; font-size:12.5px; color:var(--ink-muted);}
+.app-gate .modal-card .field{text-align:left;}
 .modal-overlay{display:none; position:fixed; inset:0; background:rgba(20,14,8,.45); z-index:100; align-items:center; justify-content:center; padding:16px;}
 .modal-overlay.open{display:flex;}
 .modal-card{background:var(--surface); border-radius:16px; border:1px solid var(--border); box-shadow:var(--shadow); padding:20px 22px; width:100%; max-width:480px; max-height:88vh; overflow:auto;}
@@ -435,6 +443,23 @@ tr.recipe-pick-row:hover td{background:var(--surface-2);}
   table{min-width:560px;}
 }
 </style>
+
+<div class="app-gate" id="appGateOverlay">
+  <div class="modal-card" style="max-width:340px;">
+    <h2>원두 · 2차가공품 재고 관리</h2>
+    <p class="app-gate-sub">관리자 아이디와 비밀번호를 입력하세요</p>
+    <div class="field">
+      <label for="gateId">아이디</label>
+      <input type="text" id="gateId" autocomplete="username" autofocus>
+    </div>
+    <div class="field" style="margin-top:10px;">
+      <label for="gatePw">비밀번호</label>
+      <input type="password" id="gatePw" autocomplete="current-password">
+    </div>
+    <button type="button" class="btn-primary" id="gateLoginBtn" style="margin-top:14px; width:100%;">로그인</button>
+    <div class="form-msg" id="gateMsg" style="margin-top:8px; display:block;"></div>
+  </div>
+</div>
 
 <div class="page">
   <header class="topbar">
@@ -2204,6 +2229,57 @@ function closeAdminLogin(result){
     resolveFn(result);
   }
 }
+
+/* 앱 전체를 가리는 로그인 게이트. 대시보드/재고 등은 이미 뒤에서 렌더링되고 있지만,
+   로그인에 성공하기 전까지는 이 화면이 전체를 덮고 있어서 아무것도 보이지 않습니다.
+   로그인에 성공하면 그 아이디/비밀번호를 세션에 그대로 저장해두기 때문에, 이후
+   저장·삭제 등을 할 때 다시 로그인 창이 뜨지 않습니다. */
+async function attemptGateLogin(){
+  const idInput = document.getElementById('gateId');
+  const pwInput = document.getElementById('gatePw');
+  const btn = document.getElementById('gateLoginBtn');
+  const msg = document.getElementById('gateMsg');
+  const id = idInput.value.trim();
+  const pw = pwInput.value;
+  msg.textContent = ''; msg.className = 'form-msg';
+  if (!id || !pw){
+    msg.textContent = '아이디와 비밀번호를 모두 입력해주세요.';
+    msg.className = 'form-msg err';
+    return;
+  }
+  if (!GAS_WEB_APP_URL){
+    msg.textContent = '서버 주소가 설정되지 않아 로그인할 수 없습니다.';
+    msg.className = 'form-msg err';
+    return;
+  }
+  btn.disabled = true; btn.textContent = '로그인 중…';
+  try{
+    const res = await fetch(GAS_WEB_APP_URL, {
+      method:'POST',
+      headers: {'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'auth', adminId:id, adminPw:pw}),
+    });
+    const data = await res.json();
+    if (data && data.ok === true){
+      sessionAdminId = id; sessionAdminPw = pw;
+      document.getElementById('appGateOverlay').classList.add('hidden');
+    } else {
+      msg.textContent = '아이디 또는 비밀번호가 올바르지 않습니다.';
+      msg.className = 'form-msg err';
+      pwInput.value = '';
+      pwInput.focus();
+    }
+  } catch(e){
+    console.error('gate login error', e);
+    msg.textContent = '서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도해주세요.';
+    msg.className = 'form-msg err';
+  } finally {
+    btn.disabled = false; btn.textContent = '로그인';
+  }
+}
+document.getElementById('gateLoginBtn').addEventListener('click', attemptGateLogin);
+document.getElementById('gatePw').addEventListener('keydown', (evt) => { if (evt.key === 'Enter') attemptGateLogin(); });
+document.getElementById('gateId').addEventListener('keydown', (evt) => { if (evt.key === 'Enter') document.getElementById('gatePw').focus(); });
 
 async function fetchRecordsFromSheet(isFirstLoad){
   if (!GAS_WEB_APP_URL){ setSyncBadge('local'); return; }
