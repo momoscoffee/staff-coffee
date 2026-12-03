@@ -657,6 +657,28 @@ tr.recipe-pick-row:hover td{background:var(--surface-2);}
   </div>
 </div>
 
+<div class="modal-overlay" id="adminLoginOverlay" style="z-index:120;">
+  <div class="modal-card" style="max-width:340px;">
+    <div class="modal-head">
+      <h3>관리자 로그인</h3>
+      <button type="button" class="modal-close" id="adminLoginClose" aria-label="닫기">×</button>
+    </div>
+    <div class="field">
+      <label for="adminLoginId">아이디</label>
+      <input type="text" id="adminLoginId" autocomplete="username">
+    </div>
+    <div class="field" style="margin-top:10px;">
+      <label for="adminLoginPw">비밀번호</label>
+      <input type="password" id="adminLoginPw" autocomplete="current-password">
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn-primary" id="adminLoginSubmit">로그인</button>
+      <button type="button" class="btn-ghost" id="adminLoginCancel">취소</button>
+      <span class="form-msg" id="adminLoginMsg"></span>
+    </div>
+  </div>
+</div>
+
 <script>
 const SEED_RECORDS = [{"id": "seed-b-0", "material": "bean", "date": "2026-07-20", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "-", "qty": 32000}, {"id": "seed-b-1", "material": "bean", "date": "2026-08-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 3000}, {"id": "seed-b-2", "material": "bean", "date": "2026-08-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 2000}, {"id": "seed-b-3", "material": "bean", "date": "2026-08-14", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.29", "loc": "-", "qty": 2000}, {"id": "seed-b-4", "material": "bean", "date": "2026-08-14", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.30", "loc": "-", "qty": 500}, {"id": "seed-b-5", "material": "bean", "date": "2026-08-19", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.05", "loc": "-", "qty": 500}, {"id": "seed-b-6", "material": "bean", "date": "2026-08-19", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.07.30", "loc": "-", "qty": 500}, {"id": "seed-b-7", "material": "bean", "date": "2026-08-19", "type": "입고", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.02", "loc": "-", "qty": 500}, {"id": "seed-b-8", "material": "bean", "date": "2026-08-19", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-9", "material": "bean", "date": "2026-08-19", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-10", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.28", "loc": "-", "qty": 500}, {"id": "seed-b-11", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "부산", "code": "CFE0012", "batch": "26.08.12", "loc": "-", "qty": 1000}, {"id": "seed-b-12", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.13", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-13", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "에티오피아 시코 디카페인", "code": "CFE1269", "batch": "26.07.30", "loc": "-", "qty": 500}, {"id": "seed-b-14", "material": "bean", "date": "2026-08-24", "type": "입고", "item": "에콰 루그마파타 lot2", "code": "CFE1369", "batch": "26.08.14", "loc": "-", "qty": 500}, {"id": "seed-b-15", "material": "bean", "date": "2026-08-25", "type": "사용", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.13", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-16", "material": "bean", "date": "2026-08-25", "type": "사용", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.07.30", "loc": "직원식당", "qty": 500}, {"id": "seed-b-17", "material": "bean", "date": "2026-08-26", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 3100}, {"id": "seed-b-18", "material": "bean", "date": "2026-08-27", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.14", "loc": "-", "qty": 2000}, {"id": "seed-b-19", "material": "bean", "date": "2026-08-27", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 900}, {"id": "seed-b-20", "material": "bean", "date": "2026-08-27", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "본점", "qty": 2000}, {"id": "seed-b-21", "material": "bean", "date": "2026-08-28", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-22", "material": "bean", "date": "2026-08-28", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-23", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.12", "loc": "-", "qty": 4000}, {"id": "seed-b-24", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.19", "loc": "-", "qty": 1000}, {"id": "seed-b-25", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.11", "loc": "-", "qty": 500}, {"id": "seed-b-26", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.18", "loc": "-", "qty": 200}, {"id": "seed-b-27", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에티오피아 단체 워시드", "code": "CFE1273", "batch": "26.08.13", "loc": "-", "qty": 500}, {"id": "seed-b-28", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.11", "loc": "-", "qty": 500}, {"id": "seed-b-29", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.10", "loc": "-", "qty": 200}, {"id": "seed-b-30", "material": "bean", "date": "2026-08-28", "type": "입고", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.11", "loc": "-", "qty": 1000}, {"id": "seed-b-31", "material": "bean", "date": "2026-08-28", "type": "사용", "item": "에티오피아 단체 워시드", "code": "CFE1273", "batch": "26.08.13", "loc": "직원식당", "qty": 500}, {"id": "seed-b-32", "material": "bean", "date": "2026-08-29", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-33", "material": "bean", "date": "2026-09-01", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 2000}, {"id": "seed-b-34", "material": "bean", "date": "2026-09-02", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-35", "material": "bean", "date": "2026-09-04", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-36", "material": "bean", "date": "2026-09-04", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.27", "loc": "-", "qty": 500}, {"id": "seed-b-37", "material": "bean", "date": "2026-09-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-38", "material": "bean", "date": "2026-09-07", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-39", "material": "bean", "date": "2026-09-07", "type": "입고", "item": "프루티봉봉", "code": "CFE0008", "batch": "26.08.19", "loc": "-", "qty": 1000}, {"id": "seed-b-40", "material": "bean", "date": "2026-09-08", "type": "사용", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.02", "loc": "직원식당", "qty": 500}, {"id": "seed-b-41", "material": "bean", "date": "2026-09-08", "type": "사용", "item": "므쵸베리", "code": "CFE0016", "batch": "26.08.11", "loc": "직원식당", "qty": 1000}, {"id": "seed-b-42", "material": "bean", "date": "2026-09-08", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-43", "material": "bean", "date": "2026-09-09", "type": "입고", "item": "에티오피아 사포 모스토 무산소 내추럴", "code": "CFE1377", "batch": "26.09.03", "loc": "-", "qty": 500}, {"id": "seed-b-44", "material": "bean", "date": "2026-09-10", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.24", "loc": "-", "qty": 2000}, {"id": "seed-b-45", "material": "bean", "date": "2026-09-10", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.26", "loc": "-", "qty": 3000}, {"id": "seed-b-46", "material": "bean", "date": "2026-09-10", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-47", "material": "bean", "date": "2026-09-10", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "직원식당", "qty": 2000}, {"id": "seed-b-48", "material": "bean", "date": "2026-09-14", "type": "입고", "item": "므쵸베리", "code": "CFE0016", "batch": "26.09.06", "loc": "-", "qty": 200}, {"id": "seed-b-49", "material": "bean", "date": "2026-09-14", "type": "입고", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.08.28", "loc": "-", "qty": 8000}, {"id": "seed-b-50", "material": "bean", "date": "2026-09-14", "type": "사용", "item": "에스쇼콜라", "code": "CFE0004", "batch": "26.07.15", "loc": "휴게공간", "qty": 1000}, {"id": "seed-b-51", "material": "bean", "date": "2026-09-14", "type": "입고", "item": "에티오피아 시코 디카페인", "code": "CFE1269", "batch": "26.08.27", "loc": "-", "qty": 3500}, {"id": "seed-b-52", "material": "bean", "date": "2026-09-14", "type": "사용", "item": "에콰 루그마파타 lot2", "code": "CFE1369", "batch": "26.08.14", "loc": "영도(직원)", "qty": 500}, {"id": "seed-c-0", "material": "capsule", "date": "2026-08-24", "type": "입고", "item": "캡슐 므쵸베리 (10개입)", "code": "CSU0003", "batch": "27.07.01", "loc": "-", "qty": 1}, {"id": "seed-c-1", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 시그니처 블렌드 (28개입)", "code": "DRB0070", "batch": "27.07.06B", "loc": "-", "qty": 1}, {"id": "seed-c-2", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 15개입 [버라이어티]", "code": "DRB0071", "batch": "27.07.27C", "loc": "-", "qty": 1}, {"id": "seed-c-3", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.20A", "loc": "-", "qty": 5}, {"id": "seed-c-4", "material": "capsule", "date": "2026-08-26", "type": "입고", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.13B", "loc": "-", "qty": 1}, {"id": "seed-c-5", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 시그니처 블렌드 (28개입)", "code": "DRB0070", "batch": "27.07.06B", "loc": "본점", "qty": 1}, {"id": "seed-c-6", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 15개입 [버라이어티]", "code": "DRB0071", "batch": "27.07.27C", "loc": "본점", "qty": 1}, {"id": "seed-c-7", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.20A", "loc": "본점", "qty": 5}, {"id": "seed-c-8", "material": "capsule", "date": "2026-08-26", "type": "사용", "item": "드립백 7개입 [버라이어티]", "code": "DRB0013", "batch": "27.07.13B", "loc": "본점", "qty": 1}, {"id": "seed-c-9", "material": "capsule", "date": "2026-08-28", "type": "입고", "item": "드립백 1개 [윈덤 그랜드 부산 오션 브리즈]", "code": "DRB0154", "batch": "27.07.19", "loc": "-", "qty": 160}, {"id": "seed-c-10", "material": "capsule", "date": "2026-09-02", "type": "입고", "item": "캡슐 디카페인 (10개입)", "code": "CSU0004", "batch": "27.06.28", "loc": "-", "qty": 3}, {"id": "seed-c-11", "material": "capsule", "date": "2026-09-10", "type": "입고", "item": "드립백 7개입 [에스쇼콜라]", "code": "DRB0077", "batch": "27.08.09A", "loc": "-", "qty": 5}, {"id": "seed-c-12", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "드립백 7개입 [에스쇼콜라]", "code": "DRB0077", "batch": "27.08.09A", "loc": "본점", "qty": 5}, {"id": "seed-c-13", "material": "capsule", "date": "2026-09-11", "type": "입고", "item": "캡슐 에스쇼콜라 (10개입)", "code": "CSU0001", "batch": "28.07.30", "loc": "-", "qty": 4}, {"id": "seed-c-14", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "캡슐 디카페인 (10개입)", "code": "CSU0004", "batch": "27.06.28", "loc": "마린", "qty": 3}, {"id": "seed-c-15", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "캡슐 에스쇼콜라 (10개입)", "code": "CSU0001", "batch": "28.07.30", "loc": "마린", "qty": 4}, {"id": "seed-c-16", "material": "capsule", "date": "2026-09-11", "type": "사용", "item": "캡슐 므쵸베리 (10개입)", "code": "CSU0003", "batch": "27.07.01", "loc": "휴게공간", "qty": 1}];
 
@@ -2141,7 +2163,8 @@ document.getElementById('coffeeModalSave').addEventListener('click', saveCoffeeM
 const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyaVZu6Sg4-7HaZUW1Nhh69ibyLlUl1tsRSvR9wEWpcIYGAdcS-4MK9oPZWKz_k3pMj/exec';
 const SYNC_POLL_MS = 9000;
 let usingSheetSync = false;
-let sessionPin = '';
+let sessionAdminId = '';
+let sessionAdminPw = '';
 const syncBadge = document.getElementById('syncBadge');
 const syncBadgeText = document.getElementById('syncBadgeText');
 function setSyncBadge(mode){
@@ -2152,12 +2175,34 @@ function setSyncBadge(mode){
 }
 setSyncBadge(null);
 
-function ensurePin(forceAsk){
-  if (!sessionPin || forceAsk){
-    const input = window.prompt('입력·수정·삭제를 위한 비밀번호(PIN)를 입력하세요');
-    sessionPin = (input || '').trim();
+/* 입력·수정·삭제 전에 관리자 아이디/비밀번호를 확인합니다. 한 번 로그인에 성공하면
+   브라우저를 새로고침하기 전까지는(또는 비밀번호가 틀려서 초기화되기 전까지는) 다시
+   묻지 않고 메모리에 있는 값을 그대로 재사용합니다. */
+let adminAuthResolver = null;
+function ensureAdminAuth(forceAsk){
+  if (sessionAdminId && sessionAdminPw && !forceAsk){
+    return Promise.resolve({id: sessionAdminId, pw: sessionAdminPw});
   }
-  return sessionPin;
+  return new Promise((resolve) => {
+    adminAuthResolver = resolve;
+    const idInput = document.getElementById('adminLoginId');
+    const pwInput = document.getElementById('adminLoginPw');
+    const msg = document.getElementById('adminLoginMsg');
+    idInput.value = '';
+    pwInput.value = '';
+    msg.textContent = '';
+    msg.className = 'form-msg';
+    document.getElementById('adminLoginOverlay').classList.add('open');
+    idInput.focus();
+  });
+}
+function closeAdminLogin(result){
+  document.getElementById('adminLoginOverlay').classList.remove('open');
+  if (adminAuthResolver){
+    const resolveFn = adminAuthResolver;
+    adminAuthResolver = null;
+    resolveFn(result);
+  }
 }
 
 async function fetchRecordsFromSheet(isFirstLoad){
@@ -2202,20 +2247,20 @@ async function fetchRecordsFromSheet(isFirstLoad){
 }
 
 async function postToSheet(payload){
-  const pin = ensurePin(false);
-  if (!pin){
-    throw {code:'no_pin', message:'비밀번호가 입력되지 않아 저장을 취소했습니다.'};
+  const auth = await ensureAdminAuth(false);
+  if (!auth){
+    throw {code:'no_auth', message:'로그인하지 않아 저장을 취소했습니다.'};
   }
   const res = await fetch(GAS_WEB_APP_URL, {
     method:'POST',
     headers: {'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify({...payload, pin}),
+    body: JSON.stringify({...payload, adminId: auth.id, adminPw: auth.pw}),
   });
   const data = await res.json();
   if (!data || data.ok !== true){
-    if (data && data.error === 'invalid_pin'){
-      sessionPin = '';
-      throw {code:'invalid_pin', message:'비밀번호가 올바르지 않습니다. 다시 시도해주세요.'};
+    if (data && data.error === 'invalid_auth'){
+      sessionAdminId = ''; sessionAdminPw = '';
+      throw {code:'invalid_auth', message:'아이디 또는 비밀번호가 올바르지 않습니다. 다시 시도해주세요.'};
     }
     throw {code:'save_failed', message:'저장에 실패했습니다. 다시 시도해주세요.'};
   }
@@ -2227,6 +2272,30 @@ function initDb(){
   fetchRecordsFromSheet(true);
   setInterval(() => fetchRecordsFromSheet(false), SYNC_POLL_MS);
 }
+
+document.getElementById('adminLoginSubmit').addEventListener('click', () => {
+  const id = document.getElementById('adminLoginId').value.trim();
+  const pw = document.getElementById('adminLoginPw').value;
+  const msg = document.getElementById('adminLoginMsg');
+  if (!id || !pw){
+    msg.textContent = '아이디와 비밀번호를 모두 입력해주세요.';
+    msg.className = 'form-msg err';
+    return;
+  }
+  sessionAdminId = id; sessionAdminPw = pw;
+  closeAdminLogin({id, pw});
+});
+document.getElementById('adminLoginPw').addEventListener('keydown', (evt) => {
+  if (evt.key === 'Enter') document.getElementById('adminLoginSubmit').click();
+});
+document.getElementById('adminLoginId').addEventListener('keydown', (evt) => {
+  if (evt.key === 'Enter') document.getElementById('adminLoginPw').focus();
+});
+document.getElementById('adminLoginCancel').addEventListener('click', () => closeAdminLogin(null));
+document.getElementById('adminLoginClose').addEventListener('click', () => closeAdminLogin(null));
+document.getElementById('adminLoginOverlay').addEventListener('click', (evt) => {
+  if (evt.target.id === 'adminLoginOverlay') closeAdminLogin(null);
+});
 
 document.getElementById('recordForm').addEventListener('submit', async (evt) => {
   evt.preventDefault();
@@ -2947,7 +3016,7 @@ importFile.addEventListener('change', async () => {
     }
     const nb = toAdd.filter(r=>r.material==='bean').length, nc = toAdd.length - nb;
     if (!window.confirm(`파일 기록 ${incoming.length}건 중 구글 시트에 없는 ${toAdd.length}건을 추가할까요?\n(원두 ${nb}건 · 2차가공품 ${nc}건)\n\n추가 중에는 창을 닫지 마세요.`)) return;
-    if (!ensurePin(false)) return;
+    if (!(await ensureAdminAuth(false))) return;
     btnImport.disabled = true;
     let done = 0;
     for (const r of toAdd){
