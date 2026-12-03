@@ -732,19 +732,6 @@ function sizeLabel(size){
   if (!size) return '-';
   return size === 'custom' ? '직접입력' : size;
 }
-/* "오늘의 커피" 캘린더의 중량 칸은 자유 텍스트라(예: "200g", "500", "1kg") SIZE_GRAMS
-   사전에 정확히 없는 값도 많아서, 숫자/단위를 직접 해석해 그람 수를 뽑아내는 전용
-   변환기입니다. 해석이 안 되면 0을 돌려줘서 (재고 차감을 하지 않도록) 안전하게 둡니다. */
-function ccSizeToGrams(sizeText){
-  const s = String(sizeText||'').trim().toLowerCase();
-  if (!s) return 0;
-  if (SIZE_GRAMS[s]) return SIZE_GRAMS[s];
-  const kgMatch = s.match(/^([\d.]+)\s*kg$/);
-  if (kgMatch) return Math.round(parseFloat(kgMatch[1]) * 1000) || 0;
-  const gMatch = s.match(/^([\d.]+)\s*g?$/);
-  if (gMatch) return Math.round(parseFloat(gMatch[1])) || 0;
-  return 0;
-}
 /* 품목명으로 기존 입출고 기록에서 품목코드를 찾아옵니다 (가장 최근에 쓰인 코드 기준).
    기록 폼의 자동완성과 같은 방식입니다. */
 function codeForItem(itemName){
@@ -758,6 +745,16 @@ function stockRowsForItem(itemName){
   return computeStockRows(records.filter(r => r.material === 'bean'))
     .filter(r => r.item === itemName && r.remain > 0)
     .sort((a,b) => b.remain - a.remain);
+}
+/* 품목+규격+제조일자(로트)의 현재 잔여재고(g)를 찾습니다. 그 로트가 재고에 없으면
+   (이미 다 썼거나 애초에 없던 조합) 0을 돌려줍니다. 1kg·500g짜리 한 로트를 며칠에
+   걸쳐 나눠 쓸 때, 오늘 입력하려는 사용량이 남은 양보다 많지는 않은지 안내하는 데
+   씁니다. */
+function remainForLot(item, size, batch){
+  if (!item || !size || !batch) return 0;
+  const rows = computeStockRows(records.filter(r => r.material === 'bean'))
+    .filter(r => r.item === item && r.size === size && r.batch === batch);
+  return rows.reduce((sum, r) => sum + r.remain, 0);
 }
 const LOC_COLOR = {
   '직원식당':'var(--series-1)',
@@ -1780,7 +1777,7 @@ function renderCoffeeCell(dateStr, loc){
       return `<div class="cc-entry">${e.item}</div>`;
     }
     const sizeTxt = e.size ? ` ${e.size}` : '';
-    const qtyTxt = (Number(e.qty) > 1) ? ` ×${e.qty}` : '';
+    const qtyTxt = (Number(e.qty) > 0) ? ` · ${fmt(e.qty)}g 사용` : '';
     const hasRecipe = !!brewRecipeFor(dateStr, e.item);
     const flagTxt = hasRecipe ? ` <span class="cc-recipe-flag" title="배치브루 레시피 등록됨">Ⓡ</span>` : '';
     const batchTxt = e.batch ? `<div class="cc-batch">제조일자 ${e.batch}</div>` : '';
@@ -1856,11 +1853,30 @@ function updateStockPreview(rowDiv, itemName){
     panel.innerHTML = '';
     return;
   }
-  panel.innerHTML = rows.map(r => `<div class="cc-stock-row" data-size="${(r.size||'').replace(/"/g,'&quot;')}" data-batch="${(r.batch||'').replace(/"/g,'&quot;')}" data-fillable="${canFill}">
+  panel.innerHTML = rows.map(r => `<div class="cc-stock-row" data-size="${(r.size||'').replace(/"/g,'&quot;')}" data-batch="${(r.batch||'').replace(/"/g,'&quot;')}" data-remain="${r.remain}" data-fillable="${canFill}">
       <span>${sizeLabel(r.size)} · ${r.batch||'-'}</span>
       <span class="num">잔여 ${fmt(r.remain)}g</span>
     </div>`).join('');
   panel.style.display = '';
+}
+/* rowDiv 안의 "사용량(g)" 칸 밑에, 그 품목·규격·제조일자(로트)에 지금 남아있는 재고를
+   안내하는 작은 문구를 채워줍니다. 입력한 사용량이 남은 양보다 많으면 빨간 글씨로
+   표시해서, 1kg·500g 한 로트를 며칠에 걸쳐 나눠 쓰다가 재고보다 많이 차감되는 실수를
+   미리 알아챌 수 있게 합니다. (이미 이 행에 연결된 자동 차감 기록이 있다면, 그만큼은
+   "이미 차감된 적 있는 양"으로 보고 잔여량에 다시 더해서 계산합니다 — 그래야 같은
+   항목을 수정할 때 잔여량이 실제보다 적게 보이지 않습니다.) */
+function updateCoffeeQtyHint(rowDiv, row){
+  const hintEl = rowDiv.querySelector('.cc-qty-hint');
+  if (!hintEl) return;
+  const item = String(row.item||'').trim();
+  const size = String(row.size||'').trim();
+  const batch = String(row.batch||'').trim();
+  if (!item || !size || !batch){ hintEl.textContent = ''; hintEl.className = 'hint cc-qty-hint'; return; }
+  const already = row.recordId ? (records.find(r => r.id === row.recordId) || {}).qty || 0 : 0;
+  const available = remainForLot(item, size, batch) + Number(already || 0);
+  const using = Number(row.qty) || 0;
+  hintEl.textContent = `이 로트 잔여 ${fmt(available)}g`;
+  hintEl.className = (using > available) ? 'hint warn cc-qty-hint' : 'hint cc-qty-hint';
 }
 function renderCoffeeModalRows(){
   const wrap = document.getElementById('coffeeModalRows');
@@ -1890,9 +1906,10 @@ function renderCoffeeModalRows(){
           <label>중량</label>
           <input type="text" class="cc-f-size" value="${row.size||''}" placeholder="예: 200g">
         </div>
-        <div class="field" style="flex:1 1 70px;">
-          <label>수량</label>
-          <input type="number" class="cc-f-qty" min="1" step="1" value="${row.qty||1}">
+        <div class="field" style="flex:1 1 110px;">
+          <label>사용량(g)</label>
+          <input type="number" class="cc-f-qty" min="0" step="1" placeholder="예: 250" value="${row.qty!=null && row.qty!=='' ? row.qty : ''}">
+          <div class="hint cc-qty-hint"></div>
         </div>
         <div class="field" style="flex:1 1 110px;">
           <label>제조일자</label>
@@ -1940,6 +1957,11 @@ function renderCoffeeModalRows(){
       </div>
     </div>`;
   }).join('');
+  wrap.querySelectorAll('.cc-row-wrap').forEach(rowDiv => {
+    const idx = Number(rowDiv.dataset.idx);
+    const row = ccModalRows[idx];
+    if (row) updateCoffeeQtyHint(rowDiv, row);
+  });
 }
 function openCoffeeModal(dateStr, loc){
   ccModalDate = dateStr; ccModalLoc = loc;
@@ -1952,7 +1974,7 @@ function openCoffeeModal(dateStr, loc){
   ccModalRows = existingNoService ? [] : entries.map(e => {
     const recipe = loc === 'canteen' ? brewRecipeFor(dateStr, e.item) : null;
     return {
-      id: e.id, item: e.item, size: e.size, qty: e.qty||1, batch: e.batch,
+      id: e.id, item: e.item, size: e.size, qty: e.qty||'', batch: e.batch,
       recipeId: recipe ? recipe.id : null,
       recordId: e.recordId || null,
       recipe: {
@@ -1962,7 +1984,7 @@ function openCoffeeModal(dateStr, loc){
       },
     };
   });
-  if (!existingNoService && ccModalRows.length === 0) ccModalRows.push({item:'', size:'', qty:1, batch:'', recipeId:null, recordId:null, recipe:{type:'아이스',weight:'',water:'',grind:'',ice:'',extraWater:'',note:''}});
+  if (!existingNoService && ccModalRows.length === 0) ccModalRows.push({item:'', size:'', qty:'', batch:'', recipeId:null, recordId:null, recipe:{type:'아이스',weight:'',water:'',grind:'',ice:'',extraWater:'',note:''}});
   document.getElementById('coffeeNoServiceWrap').style.display = loc === 'canteen' ? '' : 'none';
   document.getElementById('coffeeNoServiceCk').checked = existingNoService;
   /* 이미 저장된 내용이 있을 때만 "전체 삭제" 버튼을 보여줍니다(빈 날짜에는 지울 게 없으니까요). */
@@ -2017,7 +2039,7 @@ async function saveCoffeeModal(){
         const rec = {
           date: ccModalDate, loc: ccModalLoc, noService:false, item,
           size: ccModalLoc==='canteen' ? String(row.size||'').trim() : '',
-          qty: ccModalLoc==='canteen' ? (Number(row.qty)||1) : 1,
+          qty: ccModalLoc==='canteen' ? (Number(row.qty)||0) : 1,
           batch: ccModalLoc==='canteen' ? String(row.batch||'').trim() : '',
           recordId: row.recordId || '',
         };
@@ -2057,11 +2079,13 @@ async function saveCoffeeModal(){
     }
 
     /* 직원식당 칸에서 품목·중량·제조일자가 모두 채워져 있으면, 그 조합을 로트로 보고
-       그만큼 자동으로 "사용" 입출고 기록을 만들어 재고에서 차감합니다. 중량/제조일자
-       중 하나라도 비거나 원두 항목 자체가 삭제되면, 이미 연결돼 있던 기록도 함께
-       삭제합니다. (이 기능을 쓰면 직원식당 사용량은 이 캘린더가 자동으로 기록하므로,
-       같은 날 같은 사용량을 "상세 데이터" 폼으로 또 입력하면 재고가 이중으로 차감되니
-       주의해주세요.) */
+       "사용량(g)" 칸에 입력한 그램 수만큼 자동으로 "사용" 입출고 기록을 만들어
+       재고에서 차감합니다. (1kg·500g짜리 로트를 며칠에 나눠 쓰실 때는 그날 실제로
+       쓴 양만 입력하시면 돼요 — 로트 전체 무게가 아니라, 오늘 쓴 만큼만 차감됩니다.)
+       중량/제조일자 중 하나라도 비거나 원두 항목 자체가 삭제되면, 이미 연결돼 있던
+       기록도 함께 삭제합니다. (이 기능을 쓰면 직원식당 사용량은 이 캘린더가 자동으로
+       기록하므로, 같은 날 같은 사용량을 "상세 데이터" 폼으로 또 입력하면 재고가
+       이중으로 차감되니 주의해주세요.) */
     const recordToUpsert = [];
     const recordToDelete = [];
     if (ccModalLoc === 'canteen'){
@@ -2070,8 +2094,7 @@ async function saveCoffeeModal(){
         const entryKept = !noService && !!item;
         const size = String(row.size||'').trim();
         const batch = String(row.batch||'').trim();
-        const qty = Number(row.qty) || 0;
-        const grams = ccSizeToGrams(size) * qty;
+        const grams = Number(row.qty) || 0; // "사용량(g)" 칸 값 = 오늘 이 로트에서 실제로 쓴 그램 수
         const canDeduct = entryKept && !!size && !!batch && grams > 0;
         if (canDeduct){
           const rec = {
@@ -2156,10 +2179,10 @@ document.getElementById('coffeeModalRows').addEventListener('input', (evt) => {
   const idx = Number(rowDiv.dataset.idx);
   const row = ccModalRows[idx];
   if (!row) return;
-  if (evt.target.classList.contains('cc-f-item')) { row.item = evt.target.value; updateStockPreview(rowDiv, row.item); }
-  else if (evt.target.classList.contains('cc-f-size')) row.size = evt.target.value;
-  else if (evt.target.classList.contains('cc-f-qty')) row.qty = evt.target.value;
-  else if (evt.target.classList.contains('cc-f-batch')) row.batch = evt.target.value;
+  if (evt.target.classList.contains('cc-f-item')) { row.item = evt.target.value; updateStockPreview(rowDiv, row.item); updateCoffeeQtyHint(rowDiv, row); }
+  else if (evt.target.classList.contains('cc-f-size')) { row.size = evt.target.value; updateCoffeeQtyHint(rowDiv, row); }
+  else if (evt.target.classList.contains('cc-f-qty')) { row.qty = evt.target.value; updateCoffeeQtyHint(rowDiv, row); }
+  else if (evt.target.classList.contains('cc-f-batch')) { row.batch = evt.target.value; updateCoffeeQtyHint(rowDiv, row); }
   else if (evt.target.classList.contains('cc-f-rweight')) { row.recipe = row.recipe || {}; row.recipe.weight = evt.target.value; }
   else if (evt.target.classList.contains('cc-f-rwater')) { row.recipe = row.recipe || {}; row.recipe.water = evt.target.value; }
   else if (evt.target.classList.contains('cc-f-rgrind')) { row.recipe = row.recipe || {}; row.recipe.grind = evt.target.value; }
@@ -2195,6 +2218,11 @@ document.getElementById('coffeeModalRows').addEventListener('click', (evt) => {
     if (row && stockRow.dataset.fillable === 'true'){
       row.size = stockRow.dataset.size || '';
       row.batch = stockRow.dataset.batch || '';
+      /* 사용량을 아직 입력 안 했으면, 일단 "이 로트를 오늘 다 쓴다"고 가정하고 잔여량을
+         기본값으로 채워둡니다. 며칠에 걸쳐 나눠 쓰실 거면 이 값을 줄여서 입력하시면 돼요. */
+      if (row.qty == null || row.qty === '' || Number(row.qty) === 0){
+        row.qty = Number(stockRow.dataset.remain) || '';
+      }
       renderCoffeeModalRows();
     } else {
       const panel = stockRow.closest('.cc-stock-preview');
@@ -2346,7 +2374,7 @@ document.getElementById('recipePickerOverlay').addEventListener('click', (evt) =
 });
 
 document.getElementById('coffeeAddRowBtn').addEventListener('click', () => {
-  ccModalRows.push({item:'', size:'', qty:1, batch:'', recipeId:null, recordId:null, recipe:{type:'아이스',weight:'',water:'',grind:'',ice:'',extraWater:'',note:''}});
+  ccModalRows.push({item:'', size:'', qty:'', batch:'', recipeId:null, recordId:null, recipe:{type:'아이스',weight:'',water:'',grind:'',ice:'',extraWater:'',note:''}});
   renderCoffeeModalRows();
 });
 document.getElementById('coffeeNoServiceCk').addEventListener('change', toggleCoffeeModalRowsVisibility);
@@ -2470,7 +2498,7 @@ async function fetchRecordsFromSheet(isFirstLoad){
       item: e.item==null ? '' : String(e.item),
       size: e.size==null ? '' : String(e.size),
       batch: e.batch==null ? '' : String(e.batch),
-      qty: Number(e.qty) || 1,
+      qty: Number(e.qty) || 0,
       noService: e.noService === true || e.noService === 'TRUE' || e.noService === 'true' || e.noService === 1,
       recordId: e.recordId == null ? '' : String(e.recordId),
     }));
@@ -2983,7 +3011,7 @@ async function downloadLotReport(){
         else if (entries.length){
           text = entries.map(e => {
             const sizeTxt = e.size ? ` ${e.size}` : '';
-            const qtyTxt = (Number(e.qty) > 1) ? ` ×${e.qty}` : '';
+            const qtyTxt = (Number(e.qty) > 0) ? ` · ${fmt(e.qty)}g 사용` : '';
             const batchTxt = e.batch ? ` (제조일자 ${e.batch})` : '';
             return `${e.item}${sizeTxt}${qtyTxt}${batchTxt}`;
           }).join('\n');
