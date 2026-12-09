@@ -1658,7 +1658,12 @@ fSize.addEventListener('change', () => { updateQtyUnitLabel(); updateBatchList()
 fBatch.addEventListener('input', updateBatchHint);
 
 function updateBatchList(){
-  batchList.innerHTML = batchesForItem(detailMaterial, fItem.value, fSize.value, editingId).map(b=>`<option value="${b.batch}">`).join('');
+  let batches = batchesForItem(detailMaterial, fItem.value, fSize.value, editingId);
+  /* "사용"을 입력할 때는 차감할 재고가 남아있는 배치만 추천 목록에 보여줍니다. 이미
+     다 쓴(재고 0 이하) 배치는 더 이상 차감할 수 없으니 목록에서 빼서 고르기 편하게
+     합니다. "입고"에서는 과거 배치도 참고할 수 있어야 하니 그대로 전부 보여줍니다. */
+  if (formType === '사용') batches = batches.filter(b => b.remain > 0);
+  batchList.innerHTML = batches.map(b=>`<option value="${b.batch}">`).join('');
 }
 function updateBatchHint(){
   const unit = unitOf(detailMaterial);
@@ -2227,6 +2232,16 @@ document.getElementById('coffeeModalRows').addEventListener('input', (evt) => {
   else if (evt.target.classList.contains('cc-f-rice')) { row.recipe = row.recipe || {}; row.recipe.ice = evt.target.value; }
   else if (evt.target.classList.contains('cc-f-rextrawater')) { row.recipe = row.recipe || {}; row.recipe.extraWater = evt.target.value; }
   else if (evt.target.classList.contains('cc-f-rnote')) { row.recipe = row.recipe || {}; row.recipe.note = evt.target.value; }
+});
+/* 재고 미리보기 패널 안을 누르는 순간에는 "포커스가 빠져나가는 동작(기본 동작)" 자체를
+   막습니다. 이렇게 안 하면, 패널을 누를 때 품목 입력칸이 먼저 blur되면서 패널이
+   숨겨지는 타이밍(지금은 150ms 뒤)과 그 클릭이 실제로 인식되는 타이밍이 마우스·트랙패드
+   ·터치 등 입력 장치마다 서로 다르게 어긋날 수 있어서, 노트북 트랙패드에서는 패널이
+   클릭을 받기도 전에 먼저 숨어버려 선택이 안 되는 문제가 있었습니다. mousedown 단계에서
+   미리 막아두면 입력 장치와 상관없이 포커스가 그대로 유지돼서, 뒤이어 오는 클릭이
+   항상 정상적으로 처리됩니다. */
+document.getElementById('coffeeModalRows').addEventListener('mousedown', (evt) => {
+  if (evt.target.closest('.cc-stock-preview')) evt.preventDefault();
 });
 document.getElementById('coffeeModalRows').addEventListener('focusin', (evt) => {
   if (!evt.target.classList || !evt.target.classList.contains('cc-f-item')) return;
